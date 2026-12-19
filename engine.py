@@ -183,7 +183,7 @@ def package(data,opts,name,sampler=None):
     if sampler and getattr(sampler,'ds',None):project['raster']=Path(sampler.ds.name).name
     surfaces='';
     for i,(key,friction,dirty) in enumerate([('ROAD',.98,0),('GRASS',.6,1)]+([('WALL',.5,1)] if data.get('guardrail_survey') else [])):
-        surfaces+=f'[SURFACE_{i}]\nKEY={key}\nFRICTION={friction}\nDAMPING=0\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE={dirty}\nIS_VALID_TRACK={1-dirty}\nBLACK_FLAG_TIME=0\nIS_PITLANE=0\nVIBRATION_GAIN=0\nVIBRATION_LENGTH=0\n\n'
+        surfaces+=f'[SURFACE_{i}]\nKEY={key}\nFRICTION={friction}\nDAMPING=0\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE={dirty}\nIS_VALID_TRACK={1-dirty}\nBLACK_FLAG_TIME=0\nSIN_HEIGHT=0\nSIN_LENGTH=0\nIS_PITLANE=0\nVIBRATION_GAIN=0\nVIBRATION_LENGTH=0\n\n'
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
         def put(path,content):z.writestr(ident+'/'+path,content)
         ortho_mtl = ''

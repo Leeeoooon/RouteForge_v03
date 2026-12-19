@@ -34,7 +34,10 @@ def check(path,codec,stage=False):
         prefix=ini[:-len('models.ini')]
         config=configparser.ConfigParser()
         config.read_string(z.read(ini).decode())
-        model=z.read(prefix+config['MODEL_0']['FILE'])
+        filename=config['MODEL_0']['FILE']
+        if filename != Path(prefix).name+'.kn5':
+            raise ValueError('Le dossier du circuit et le KN5 doivent porter le même nom.')
+        model=z.read(prefix+filename)
         surfaces=configparser.ConfigParser()
         surfaces.read_string(z.read(prefix+'data/surfaces.ini').decode())
         keys={s['KEY'] for s in surfaces.values() if 'KEY' in s and s.getfloat('FRICTION')>0}

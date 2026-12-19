@@ -8,6 +8,31 @@ except ImportError:
 
 
 class SurveyTests(unittest.TestCase):
+    def test_ac_install_name(self):
+        import tempfile
+        import zipfile
+        from pathlib import Path
+        from dev.check_ac_package import check
+        with tempfile.TemporaryDirectory() as d:
+            archive=Path(d)/'track.zip'
+            with zipfile.ZipFile(archive,'w') as z:
+                z.writestr('renamed/models.ini','[MODEL_0]\nFILE=original.kn5')
+            with self.assertRaisesRegex(ValueError,'même nom'):
+                check(archive,None)
+
+    def test_ac_surface_sinusoid(self):
+        import io
+        import zipfile
+        import configparser
+        from engine import package
+        from test_engine import D
+        with zipfile.ZipFile(io.BytesIO(package(D,{},'demo'))) as z:
+            surfaces=configparser.ConfigParser()
+            surfaces.read_string(z.read('demo/ac_template/data/surfaces.ini').decode())
+        for section in surfaces.sections():
+            self.assertEqual(surfaces[section].getfloat('SIN_HEIGHT'),0)
+            self.assertEqual(surfaces[section].getfloat('SIN_LENGTH'),0)
+
     def test_separate_reviewed_solids(self):
         run=dict(points=[[0,4,0],[4,4,1]],source_id='test-only',licence='synthetic',reviewed=True)
         route=dict(geo=[[6,46]],altitudes=[500],guardrail_survey=dict(reference=[6,46,500,46],

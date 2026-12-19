@@ -30,3 +30,10 @@ class IterationTests(unittest.TestCase):
         self.assertEqual(checked.lod_out,0)
         np.testing.assert_array_equal(original.vertices,checked.vertices)
         self.assertGreater(next(parts(Codec,dict(m,name='TREES',material='foliage'),0,300)).lod_out,300)
+
+        trees=dict(m,name='TREES',material='foliage',vertices=[[0,0,0],[1,0,0],[0,1,2],[4,0,0],[5,0,0],[4,1,2]],
+                   uv=m['uv']*2,faces=[[0,1,2],[3,4,5]])
+        near,far=parts(Codec,trees,0,300)
+        self.assertEqual(near.lod_out,far.lod_in)
+        self.assertGreater(far.lod_out,far.lod_in)
+        self.assertEqual((len(near.indices),len(far.indices)),(6,3))
