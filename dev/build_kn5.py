@@ -57,12 +57,24 @@ def parts(codec, mesh, material, foliage_distance=0):
         center=(pos[ids].max(axis=0)+pos[ids].min(axis=0))/2
         name=mesh['name']+(f'_{offset if distance else offset*21845}' if offset else '')
         radius=np.linalg.norm(pos[ids]-center,axis=1).max()
+        far_indices=None
+        if distance:
+            tops=batch[np.arange(len(batch)),np.argmax(pos[batch,1],axis=1)]
+            crowns,inverse=np.unique(pos[tops],axis=0,return_inverse=True)
+            if len(crowns)>1:
+                far_indices=indices.reshape(-1,3)[inverse%2==0].ravel()
+        switch=distance*.55+radius if far_indices is not None else distance+radius
         yield codec.Node(2,name,1,vertices=vertices,indices=indices,material=material,
                          cast_shadows=1,visible=1,bs_center=center,
-                         bs_radius=radius,lod_out=distance+radius if distance else 0)
+                         bs_radius=radius,lod_out=switch if distance else 0)
+        if far_indices is not None:
+            used,small=np.unique(far_indices,return_inverse=True)
+            yield codec.Node(2,name+'_FAR',1,vertices=vertices[used],indices=small,material=material,
+                             visible=1,cast_shadows=0,bs_center=center,bs_radius=radius,
+                             lod_in=switch,lod_out=distance+radius)
 
 
-def convert(codec,folder,target,foliage_distance=0):
+def convert(codec,folder,target,foliage_distance=0,compress_opaque=False):
     if not math.isfinite(foliage_distance) or foliage_distance<0:
         raise ValueError("Distance de visibilité invalide.")
     scene=json.loads((folder/'scene.json').read_bytes())
@@ -72,12 +84,14 @@ def convert(codec,folder,target,foliage_distance=0):
     names=sorted({m['material'] for m in scene['meshes']})
     for name in names:
         image=folder/'texture'/(name+'.png')
-        colors={'paint':(230,230,219),'rock':(120,115,107),'facade':(153,133,112),'foliage':(38,82,33)}
+        colors={'guardrail':(145,148,150),'paint':(230,230,219),'rock':(120,115,107),'facade':(153,133,112),'foliage':(38,82,33)}
         if not image.exists() and name not in colors:
             raise ValueError(f'Texture absente : {name}')
         with (Image.open(image) if image.exists() else Image.new('RGB',(4,4),colors[name])) as img:
             buf=io.BytesIO()
-            img.convert('RGBA').save(buf,format='DDS')
+            rgba=img.convert('RGBA')
+            options={'pixel_format':'DXT1'} if compress_opaque and rgba.getchannel('A').getextrema()==(255,255) else {}
+            rgba.save(buf,format='DDS',**options)
         textures.append((name+'.dds',buf.getvalue()))
         props=[(k,v,(0,0),(0,0,0),(0,0,0,0)) for k,v in
                [('ksAmbient',.45),('ksDiffuse',.4),('ksSpecular',.02),('ksSpecularEXP',16)]]
@@ -116,9 +130,10 @@ if __name__=='__main__':
     p.add_argument('folder',type=Path)
     p.add_argument('--codec',type=Path,required=True,help='Map2Lap src/track/kn5.py')
     p.add_argument('--foliage-distance',type=float,default=0,help='Distance de visibilité des arbres en mètres (0 : illimitée)')
+    p.add_argument('--compress-opaque',action='store_true',help='Encoder les textures opaques en BC1/DXT1')
     args=p.parse_args()
     spec=importlib.util.spec_from_file_location('map2lap_kn5',args.codec)
     codec=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(codec)
     target=args.folder/'ac_template'/(args.folder.name+'.kn5')
-    convert(codec,args.folder,target,args.foliage_distance)
+    convert(codec,args.folder,target,args.foliage_distance,args.compress_opaque)

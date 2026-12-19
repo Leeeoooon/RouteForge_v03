@@ -117,6 +117,9 @@ def geometry(data,opts=None,sampler=None):
             raise ValueError('Le décor exige le terrain triangulé et son GeoTIFF.')
         import scenery
         meshes.extend(scenery.meshes(data,rows,sampler,o))
+    if data.get('guardrail_survey'):
+        from guardrails import surveyed_meshes
+        meshes.extend(surveyed_meshes(data))
     if o.get('markings'):
         from markings import centerline
         meshes.append(centerline(rows,s))
@@ -179,11 +182,14 @@ def package(data,opts,name,sampler=None):
     project={'version':5,'name':name,'route':data,'settings':g['settings']}
     if sampler and getattr(sampler,'ds',None):project['raster']=Path(sampler.ds.name).name
     surfaces='';
-    for i,(key,friction,dirty) in enumerate([('ROAD',.98,0),('GRASS',.6,1)]):
+    for i,(key,friction,dirty) in enumerate([('ROAD',.98,0),('GRASS',.6,1)]+([('WALL',.5,1)] if data.get('guardrail_survey') else [])):
         surfaces+=f'[SURFACE_{i}]\nKEY={key}\nFRICTION={friction}\nDAMPING=0\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE={dirty}\nIS_VALID_TRACK={1-dirty}\nBLACK_FLAG_TIME=0\nIS_PITLANE=0\nVIBRATION_GAIN=0\nVIBRATION_LENGTH=0\n\n'
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
         def put(path,content):z.writestr(ident+'/'+path,content)
         ortho_mtl = ''
+        if data.get('guardrail_survey'):
+            ortho_mtl += '\nnewmtl guardrail\nKd .57 .58 .59\n'
+            put('guardrail-source.json',json.dumps({'survey':data['guardrail_survey'],'dimensions':'Estimated beam 0.11 x 0.15 m, top 0.75 m, posts every 2 m maximum.'},ensure_ascii=False))
         if g['settings'].get('markings'):
             ortho_mtl += '\nnewmtl paint\nKd 0.9 0.9 0.86\n'
         if g['settings'].get('cliff_facets'):

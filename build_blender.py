@@ -12,6 +12,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 materials={}
 for name in sorted({spec['material'] for spec in scene['meshes']}):
     m=bpy.data.materials.new(name);m.use_nodes=True;nt=m.node_tree;bs=nt.nodes.get('Principled BSDF')
+    if name=='guardrail':
+        bs.inputs['Base Color'].default_value=(.57,.58,.59,1)
+        materials[name]=m
+        continue
     if name in ('rock','paint'):
         bs.inputs['Base Color'].default_value= (.47,.45,.42,1) if name=='rock' else (.9,.9,.86,1)
         materials[name]=m
