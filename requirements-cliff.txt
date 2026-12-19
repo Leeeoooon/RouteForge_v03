@@ -1,3 +1,4 @@
 -r requirements-terrain.txt
 numpy
 laspy[lazrs]
+requests
