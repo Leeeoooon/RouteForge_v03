@@ -1,3 +1,7 @@
+# Carroz — LiDAR natif et export expérimental KN5
+
+PR #10 intégrée, extraction COPC et CRAIG, facettes visuelles sur points sol, correction de raccords, marquages estimés. FBX et KN5 relus sur la variante avec décor. Voir PROJECT_STATE.md.
+
 # Intégration du 19 décembre 2026
 
 Fusion de la consolidation ChatGPT #1–#6 et conservation du décor BD TOPO local. Acquisition facultative du MNT LiDAR HD à 1 m. Comparaison reproductible du profil RGE ALTI à la D6 3D photogrammétrique. Variante distincte exportée en OBJ, BLEND et FBX. Audit XY strict et réimportation FBX vérifiés sur le cas réel.
