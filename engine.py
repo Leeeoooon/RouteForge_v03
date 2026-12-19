@@ -17,6 +17,8 @@ def validate(data):
         for n in v: number(n,'Coordonnée',-200000,200000)
     if not isinstance(a,list) or len(a)!=len(p): raise ValueError('Altitudes absentes ou incohérentes.')
     for z in a: number(z,'Altitude',-12000,10000)
+    if any(abs((v[2]-p[0][2])-(z-a[0])) > .02 for v,z in zip(p,a)):
+        raise ValueError('Altitudes relatives XYZ et altitudes absolues incohérentes (> 2 cm).')
     if any(math.hypot(b[0]-a[0],b[1]-a[1])<.001 for a,b in zip(p,p[1:])): raise ValueError('Points horizontaux dupliqués.')
     if sum(math.dist(a[:2],b[:2]) for a,b in zip(p,p[1:]))>100000: raise ValueError('Longueur maximale : 100 km.')
     return p
