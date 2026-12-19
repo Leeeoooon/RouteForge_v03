@@ -1,0 +1,29 @@
+# RouteForge — journal de développement
+
+## 0.3 — 19 décembre 2026
+
+Reprise effective de l'archive RouteForge_v02.zip, et non réécriture indépendante.
+
+### Ajouts
+- `viewer.js` : WebGL2 natif, buffers d'indices 32 bits, éclairage, depth test ; repli Canvas.
+- Démo `examples/demo_terrain.json` + `rasters/demo_terrain.tif` : données totalement synthétiques, reproductibles via `examples/make_demo_terrain.py`.
+- `test_v03.py` : 10 nouveaux tests ; `dev/browser_smoke.py` : scénario navigateur facultatif.
+
+### Corrections
+- Sous-division du tracé en conservant ses sommets et altitudes d'origine, hors points quasi identiques (< 5 cm).
+- Aperçu, contrôle qualité et ZIP utilisent le même terrain local. Le raster n'est plus ignoré dans l'aperçu.
+- Sauvegarde du nom du GeoTIFF, projection conservée à l'inversion, correction de la division par zéro des marqueurs dans un demi-tour exact, rapport périmètre terrain insuffisant.
+- Écriture atomique du cache, limites de points, protection des chemins locaux, invalidation de l'aperçu après changement des réglages.
+
+### Recette
+- 18 tests historiques réussis avant changement ; 28 tests réussis après changement, avec les dépendances raster.
+- Contrôle syntaxique JS (Node) et égalité exacte scène JSON / export ZIP avec terrain.
+- Chromium : tentative interrompue avant chargement par `ERR_BLOCKED_BY_ADMINISTRATOR`. Pas de validation visuelle WebGL2 ni de mesure FPS. Exécuter `dev/browser_smoke.py` sur le PC.
+- Pas de vrai trajet OSRM/IGN testé sur le réseau, pas de LiDAR réel, pas de Blender/ksEditor/Assetto Corsa disponible ici.
+
+### Prochaines étapes
+1. Validation visuelle WebGL2 et export Blender/ksEditor sur Windows, puis première piste Practice.
+2. Terrain IGN réel : automatisation des sources/tuiles, MNT/LiDAR HD, vérification licences, projection et altitudes.
+3. Remplacer les corridors qui se chevauchent dans les épingles par un terrain maillé global/chunks avec raccords de chaussée robustes.
+4. Orthophotos, bâtiments, végétation, marquages et glissières ; profil de chaussée et dévers mesurés.
+5. Import LiDAR mobile (LAS/LAZ, trajectoires GNSS/IMU, fusion des passages) et automatisation KN5 uniquement après validation manuelle.

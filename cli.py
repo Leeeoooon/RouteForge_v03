@@ -1,0 +1,26 @@
+"""CLI for reproducible RouteForge builds (no browser required)."""
+import argparse,json
+from pathlib import Path
+import engine,inputs
+
+def main():
+    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);args=p.parse_args();text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
+    if args.input.suffix.lower()=='.gpx':data=inputs.route_from_coords(inputs.parse(text,'gpx'),args.step)
+    else:
+        o=json.loads(text)
+        if 'route' in o:data=o['route'];opts=o.get('settings',{});name=o.get('name',name);project_raster=o.get('raster')
+        elif 'points' in o:data=o
+        else:data=inputs.route_from_coords(inputs.parse(text,'geojson'),args.step)
+    if args.width is not None:opts['width']=args.width
+    raster=args.raster
+    if raster is None and project_raster:
+        if not isinstance(project_raster,str) or Path(project_raster).name!=project_raster or Path(project_raster).suffix.lower() not in ('.tif','.tiff'):
+            p.error('Nom de raster de projet invalide ; utiliser --raster.')
+        raster=engine.ROOT/'rasters'/project_raster
+        if not raster.is_file():p.error('Raster du projet absent dans rasters/ ; indiquer --raster.')
+    sampler=inputs.RasterSampler(raster,data) if raster else None
+    try:args.output.write_bytes(engine.package(data,opts,name,sampler))
+    finally:
+        if sampler:sampler.close()
+    print(args.output)
+if __name__=='__main__':main()

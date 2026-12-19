@@ -1,0 +1,50 @@
+test_build (test_app.TestRoute.test_build) ... ok
+test_distance (test_app.TestRoute.test_distance) ... ok
+test_elevation (test_app.TestRoute.test_elevation) ... ok
+test_invalid (test_app.TestRoute.test_invalid) ... ok
+test_limit (test_app.TestRoute.test_limit) ... ok
+test_resample (test_app.TestRoute.test_resample) ... ok
+test_bad_geometry (test_engine.EngineTests.test_bad_geometry) ... ok
+test_crown (test_engine.EngineTests.test_crown) ... ok
+test_geojson (test_engine.EngineTests.test_geojson) ... ok
+test_gpx (test_engine.EngineTests.test_gpx) ... ok
+test_http (test_engine.EngineTests.test_http) ... 127.0.0.1 - - [19/Dec/2026 11:04:08] "POST /api/quality HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:04:08] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:04:08] "POST /api/export HTTP/1.1" 200 -
+ok
+test_obj (test_engine.EngineTests.test_obj) ... ok
+test_package (test_engine.EngineTests.test_package) ... ok
+test_raster (test_engine.EngineTests.test_raster) ... ok
+test_smoothing_endpoints (test_engine.EngineTests.test_smoothing_endpoints) ... ok
+test_stats (test_engine.EngineTests.test_stats) ... ok
+test_terrain (test_engine.EngineTests.test_terrain) ... ok
+test_winding (test_engine.EngineTests.test_winding) ... ok
+test_missing_raster_is_explicit (test_v03.RasterHTTPTests.test_missing_raster_is_explicit) ... 127.0.0.1 - - [19/Dec/2026 11:04:09] "POST /api/preview HTTP/1.1" 400 -
+127.0.0.1 - - [19/Dec/2026 11:04:09] "POST /api/quality HTTP/1.1" 400 -
+127.0.0.1 - - [19/Dec/2026 11:04:09] "POST /api/export HTTP/1.1" 400 -
+ok
+test_preview_quality_and_zip_identical (test_v03.RasterHTTPTests.test_preview_quality_and_zip_identical) ... 127.0.0.1 - - [19/Dec/2026 11:04:09] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:04:09] "POST /api/quality HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:04:10] "POST /api/export HTTP/1.1" 200 -
+ok
+test_reverse_reference (test_v03.RasterHTTPTests.test_reverse_reference) ... ok
+test_static_only_allowlist (test_v03.RasterHTTPTests.test_static_only_allowlist) ... 127.0.0.1 - - [19/Dec/2026 11:04:10] "GET /viewer.js HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:04:10] code 404, message Not Found
+127.0.0.1 - - [19/Dec/2026 11:04:10] "GET /app.py HTTP/1.1" 404 -
+ok
+test_traversal_rejected (test_v03.RasterHTTPTests.test_traversal_rejected) ... 127.0.0.1 - - [19/Dec/2026 11:04:10] "POST /api/preview HTTP/1.1" 400 -
+ok
+test_antimeridian (test_v03.ResamplingTests.test_antimeridian) ... ok
+test_corner_and_elevation_preserved (test_v03.ResamplingTests.test_corner_and_elevation_preserved) ... ok
+test_hairpin_markers (test_v03.ResamplingTests.test_hairpin_markers) ... ok
+test_ign_request_cap (test_v03.ResamplingTests.test_ign_request_cap) ... ok
+test_limit_dense (test_v03.ResamplingTests.test_limit_dense) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 2.343s
+
+OK
+JS syntax: OK
+CLI: demo.json and demo_terrain.json exported; both ZIP CRC checks passed.
+Browser smoke test: attempted using system Chromium; blocked before page load by ERR_BLOCKED_BY_ADMINISTRATOR. WebGL2 rendering/interaction and Canvas fallback are not visually verified here. Retest on Windows.
+Live OSRM / IGN, Blender, ksEditor, KN5 and in-game tests: not executed.

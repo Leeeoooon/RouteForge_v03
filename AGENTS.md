@@ -1,0 +1,16 @@
+# Instructions de reprise Codex — RouteForge
+
+Objectif : générateur indépendant de routes réelles jouables dans Assetto Corsa sous Windows. Travailler par petites étapes vérifiables, conserver le mode démo et la rétrocompatibilité JSON. Ne pas annoncer une piste jouable avant test in-game. Pas de modification destructive de Steam / Assetto Corsa ; installer les pistes sous un identifiant unique avec validation utilisateur.
+
+## État initial 0.3
+Lire README.md, CHANGELOG.md, engine.py, app.py, inputs.py, index.html, viewer.js et tests. `python -m unittest -v` : 28 tests passés avec rasterio/pyproj. Parité géométrie preview/export prouvée par tests. Démo : `python cli.py examples/demo.json -o demo.zip`. Démo raster : `python cli.py examples/demo_terrain.json -o demo_terrain.zip`. Le pipeline OBJ/ZIP est vérifié, Blender/FBX/KN5 ne l'est pas. WebGL2 implémenté mais le navigateur Chromium est bloqué dans l’environnement de développement : ERR_BLOCKED_BY_ADMINISTRATOR. Python standard sauf GeoTIFF facultatif. Interface française, Windows, usage personnel.
+
+## Priorités de reprise (ordre recommandé)
+1. Sur le PC, exécuter les tests, puis `python dev/browser_smoke.py` après installation facultative de Playwright/Chromium ; vérifier la vue 3D, puis un trajet IGN/OSRM court puis GPX avec altitudes. Ajouter tests intégration réseau facultatifs, timeout, cache et reprise. Corriger défauts avant nouvelle fonctionnalité.
+2. Installer Blender si besoin ; exécuter build_blender.py sur demo.zip ; inspecter dans Blender puis ksEditor, vérifier axes, marqueurs, surfaces, shader et textures, créer KN5 et tester Practice. Ne pas inventer un format KN5 ; documenter une procédure validée. Évaluer AC Tools et Map2Lap en lisant leur code/licence, sans importer d'éléments propriétaires. Automatiser seulement après validation manuelle de bout en bout.
+3. Prendre un tronçon réel en Haute-Savoie (montée des Carroz d'Arâches, coordonnées à confirmer sur la carte) ; importer MNT IGN local couvrant le corridor, comparer profil de chaussée et raster, enregistrer projet reproductible. Éviter les routes publiques trop longues pour les essais.
+4. Améliorer le moteur : projection métrique adaptée, courbure (sommets source désormais conservés), dévers et largeurs mesurables, terrain maillé global/chunks, raccords robustes, gestion des tunnels/ponts/intersections, collision et validation topologique. Conserver le WebGL2 natif et la parité preview/export ; améliorer le rendu (picking, caméra route, textures) après test navigateur ; orthophotos conformes aux licences, décors OSM/BD TOPO.
+5. Automatisation : tuiles IGN, traitement LAZ via PDAL, cache, jobs annulables et reprise, mémoire/disque mesurés (Ryzen 5800X3D, 32 Go RAM). Export AC et installation optionnelle, UI carte et éditeur de route, logs et installateur Windows. Aucune charge massive sur API publiques.
+
+## Critères d'acceptation
+Tests automatiques par étape ; test navigateur et test sur une petite route réelle ; rapport qualité ; aucune substitution silencieuse d'altitude ; attribution des données ; sauvegarde/reprise ; installation non destructive. Mesurer temps, RAM, triangles, taille KN5, FPS et qualité de conduite sur PC utilisateur. Documenter les hypothèses, limites et résultats réels.
