@@ -110,6 +110,10 @@ class Handler(SimpleHTTPRequestHandler):
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<25_000_000:raise ValueError('Requête invalide ou trop volumineuse.')
             obj=json.loads(self.rfile.read(size)); opts=obj.get('settings',{})
+            if self.path=='/api/terrain':
+                import ign
+                path = ign.acquire(obj['route'], opts, ROOT/'rasters')
+                return self.send_json({'raster':path.name, 'bytes':path.stat().st_size})
             if self.path=='/api/build':return self.send_json(build(obj['waypoints'],float(obj.get('step',10))))
             if self.path=='/api/import':return self.send_json(inputs.route_from_coords(inputs.parse(obj['text'],obj['format']),float(obj.get('step',10))))
             if self.path in ('/api/quality','/api/preview','/api/export'):

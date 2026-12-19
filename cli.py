@@ -4,7 +4,7 @@ from pathlib import Path
 import engine,inputs
 
 def main():
-    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);args=p.parse_args();text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
+    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);p.add_argument('--terrain-ign',action='store_true',help='Extraire le MNT du tracé');args=p.parse_args();text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
     if args.input.suffix.lower()=='.gpx':data=inputs.route_from_coords(inputs.parse(text,'gpx'),args.step)
     else:
         o=json.loads(text)
@@ -13,6 +13,11 @@ def main():
         else:data=inputs.route_from_coords(inputs.parse(text,'geojson'),args.step)
     if args.width is not None:opts['width']=args.width
     raster=args.raster
+    if args.terrain_ign:
+        if raster:
+            p.error('Choisir --terrain-ign ou --raster.')
+        import ign
+        raster=ign.acquire(data,opts,engine.ROOT/'rasters')
     if raster is None and project_raster:
         if not isinstance(project_raster,str) or Path(project_raster).name!=project_raster or Path(project_raster).suffix.lower() not in ('.tif','.tiff'):
             p.error('Nom de raster de projet invalide ; utiliser --raster.')

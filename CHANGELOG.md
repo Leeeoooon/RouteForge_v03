@@ -1,3 +1,7 @@
+# 0.4 — Terrain IGN
+
+Acquisition RGE ALTI depuis l’interface et la CLI, cache GeoTIFF et provenance embarquée. Tronçon réel reproductible près de Balme. Test Edge WebGL2 et repli Canvas exécutés sous Windows.
+
 # RouteForge — journal de développement
 
 ## 0.3 — 19 décembre 2026

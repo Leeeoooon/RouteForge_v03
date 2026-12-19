@@ -27,7 +27,7 @@ try:
         # Verify actual rendered pixels, not just a successful WebGL context.
         painted=page.evaluate('''() => {viewer.draw(yaw,tilt,zoom);const gl=viewer.gl,c=viewer.canvas,b=new Uint8Array(c.width*c.height*4);gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let n=0;for(let i=0;i<b.length;i+=4)if(b[i+1]>45)n++;return n;}''')
         assert painted>100, painted
-        before=page.evaluate('yaw');box=page.locator('#previewGL').bounding_box();page.mouse.move(box['x']+box['width']/2,box['y']+100);page.mouse.down();page.mouse.move(box['x']+box['width']/2+60,box['y']+140);page.mouse.up();assert page.evaluate('yaw')!=before
+        page.locator('#previewGL').scroll_into_view_if_needed();before=page.evaluate('yaw');box=page.locator('#previewGL').bounding_box();page.mouse.move(box['x']+box['width']/2,box['y']+100);page.mouse.down();page.mouse.move(box['x']+box['width']/2+60,box['y']+140);page.mouse.up();assert page.evaluate('yaw')!=before
         page.locator('#resetview').click();assert page.evaluate('yaw')==-.65
         with page.expect_download() as dl:page.locator('#bundle').click()
         with zipfile.ZipFile(dl.value.path()) as z:

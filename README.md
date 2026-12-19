@@ -1,3 +1,16 @@
+# RouteForge — Windows
+## Version 0.4
+Lancer `Lancer_RouteForge.bat`. Choisir le tronçon des Carroz, ajuster les coordonnées, générer la route, puis cliquer sur **Acquérir le terrain IGN du tracé** et contrôler le maillage. Le projet `examples/carroz_balme.json` permet de reprendre le tracé hors ligne. Pour recréer le raster et exporter, utiliser la commande suivante.
+
+```powershell
+.\.venv\Scripts\python cli.py examples/carroz_balme.json --terrain-ign -o carroz.zip
+```
+
+Le WMS Géoplateforme fournit des valeurs numériques du RGE ALTI en Lambert-93. RouteForge enregistre un GeoTIFF à 5 m par pixel, par fenêtres de 512 pixels au maximum. Le cache réutilise les emprises identiques dans `rasters/ign_*.tif`. La date de récupération, le service, la couche et la licence figurent dans les métadonnées et le ZIP. Les altitudes décrivent le terrain nu. Largeur, dévers, bombement et raccords de chaussée restent estimés. Voir PROJECT_STATE.md pour le bilan du cas réel.
+
+[Capacités du service IGN](https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities) · [Données ouvertes IGN](https://www.ign.fr/institut/des-donnees-et-logiciels-ouverts-au-service-de-la-nation) · [Fenêtres Rasterio](https://rasterio.readthedocs.io/en/stable/topics/windowed-rw.html)
+
+## Manuel historique V0.3
 # RouteForge 0.3 — développement local Windows
 
 Générateur indépendant de routes 3D inspiré du principe Road2Sim. Il ne contient pas de code Road2Sim, Map2Lap ou d'Assetto Corsa. Aucun abonnement ni clé API obligatoire pour le prototype.
