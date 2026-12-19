@@ -99,14 +99,28 @@ def load_scene(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
 
+def ground_scene(scene):
+    """Select only ground surfaces; excluded objects need separate 3D checks."""
+    from seam_qa import role
+    selected=[m for m in scene['meshes'] if role(m['name'])]
+    if not any(m['name']=='1ROAD' for m in selected):
+        raise ValueError('Ground-only audit requires 1ROAD')
+    return dict(scene,meshes=selected),[m['name'] for m in scene['meshes'] if not role(m['name'])]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('scene', type=Path, help='scene.json or exported ZIP')
     parser.add_argument('--pair-budget', type=int, default=MAX_PAIRS)
     parser.add_argument('--strict', action='store_true')
+    parser.add_argument('--ground-only', action='store_true', help='Exclude decor/vertical obstacles; validate them separately in 3D')
     args = parser.parse_args(argv)
     try:
-        result = audit(load_scene(args.scene), pair_budget=args.pair_budget)
+        scene=load_scene(args.scene)
+        excluded=[]
+        if args.ground_only: scene,excluded=ground_scene(scene)
+        result = audit(scene, pair_budget=args.pair_budget)
+        result.update(ground_only=args.ground_only,excluded_meshes=excluded)
         print(json.dumps(result, indent=2, allow_nan=False))
     except (OSError, ValueError, TypeError, KeyError, ImportError, zipfile.BadZipFile) as exc:
         parser.error(str(exc))
