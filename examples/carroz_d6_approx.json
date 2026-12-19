@@ -3450,7 +3450,24 @@
     "projection_lat": 46.0444730438997,
     "length": 2520.7698665309827,
     "source": "IGN BD TOPO, D6, axe 3D photogrammétrique interpolé ; Licence Ouverte 2.0. https://data.geopf.fr/wfs/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=BDTOPO_V3%3Atroncon_de_route&srsName=EPSG%3A2154&bbox=979055.0%2C6555595.0%2C979665.0%2C6556260.0%2CEPSG%3A2154&outputFormat=application%2Fjson&count=1000 ; local estimated grade bridge, see profile_bridge",
-    "demo": false
+    "demo": false,
+    "profile_bridge": {
+      "method": "linear_grade_smoothstep_blend",
+      "confidence": "estimated",
+      "reference_name": "carroz_d6_3d",
+      "start_index": 160,
+      "end_index": 203,
+      "start_m": 1168.0340715381867,
+      "end_m": 1514.3296855755607,
+      "start_z_m": 668.8,
+      "end_z_m": 697.0999999999999,
+      "grade_pct": 8.172208613923038,
+      "transition_m": 30,
+      "max_abs_change_m": 3.63996995387879,
+      "max_grade_before_pct": 20.26206203751874,
+      "max_grade_after_pct": 12.31869616437026,
+      "note": "Explicit approximation, not measured LiDAR dropout or clearance"
+    }
   },
   "raster": "ign_8383eb757a1865243ae6ede4.tif",
   "waypoints": [
