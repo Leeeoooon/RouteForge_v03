@@ -24,7 +24,7 @@ def validate(data):
     return p
 
 def settings(obj):
-    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt') if obj.get(k) is True}
+    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt','conform_seams') if obj.get(k) is True}
     return extra | {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
 
 def stations(p):
@@ -100,6 +100,13 @@ def geometry(data,opts=None,sampler=None):
                     a=i*n+j;b=a+n;f=[[a,b,a+1],[a+1,b,b+1]];faces.extend(f if side==1 else [v[::-1] for v in f])
             meshes.append(dict(name='1GRASS_TERRAIN_'+str(side),vertices=verts,uv=uv,faces=faces,material='grass'))
     else: warnings.append('Accotements synthétiques ; aucun terrain IGN latéral dans cet export.')
+    seam_stats = {}
+    if o.get('conform_seams'):
+        from seam_qa import conform
+        meshes, seam = conform(meshes)
+        seam_stats = {'seam_t_junction_edges_before':seam['before']['t_junction_edges'],
+                      'seam_t_junction_edges_after':seam['after']['t_junction_edges'],
+                      'seam_split_vertices':seam['before']['split_vertices']}
     for m in meshes:
         bad=0
         for a,b,c in m['faces']:
@@ -124,7 +131,7 @@ def geometry(data,opts=None,sampler=None):
         diagnostics = {'road_minus_mnt_mean_m':sum(offsets)/len(offsets),
                        'road_minus_mnt_rmse_m':math.sqrt(sum(d*d for d in offsets)/len(offsets)),
                        'road_minus_mnt_max_abs_m':max(map(abs,offsets))}
-    return dict(meshes=meshes,markers=markers,points=p,stations=s,settings=o,stats={**diagnostics,'length_m':s[-1],'gain_m':sum(max(0,b[2]-a[2]) for a,b in zip(p,p[1:])),'max_grade_pct':max(map(abs,grades)),'vertices':sum(len(m['vertices']) for m in meshes),'triangles':sum(len(m['faces']) for m in meshes)},warnings=warnings)
+    return dict(meshes=meshes,markers=markers,points=p,stations=s,settings=o,stats={**diagnostics,**seam_stats,'length_m':s[-1],'gain_m':sum(max(0,b[2]-a[2]) for a,b in zip(p,p[1:])),'max_grade_pct':max(map(abs,grades)),'vertices':sum(len(m['vertices']) for m in meshes),'triangles':sum(len(m['faces']) for m in meshes)},warnings=warnings)
 
 def obj(g):
     out=['# RouteForge 0.3 | metres | X east Y north Z up','mtllib track.mtl']; n=0
