@@ -4,7 +4,7 @@ from pathlib import Path
 import engine,inputs
 
 def main():
-    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);p.add_argument('--terrain-ign',action='store_true',help='Extraire le MNT du tracé');p.add_argument('--ortho',action='store_true',help='Acquérir la BD ORTHO avec le terrain IGN');p.add_argument('--decor',action='store_true',help='Ajouter bâtiments et zones forestières IGN');p.add_argument('--mnt-lidar',action='store_true',help='Extraire le MNT IGN LiDAR HD à 1 m');args=p.parse_args()
+    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);p.add_argument('--terrain-ign',action='store_true',help='Extraire le MNT du tracé');p.add_argument('--ortho',action='store_true',help='Acquérir la BD ORTHO avec le terrain IGN');p.add_argument('--decor',action='store_true',help='Ajouter bâtiments et zones forestières IGN');p.add_argument('--mnt-lidar',action='store_true',help='Extraire le MNT IGN LiDAR HD à 1 m');p.add_argument('--conform-seams',action='store_true',help='Subdiviser les raccords numériques compatibles');args=p.parse_args()
     if args.output.resolve() == args.input.resolve():p.error('Le ZIP ne peut pas écraser le fichier source.')
     text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
     if args.input.suffix.lower()=='.gpx':data=inputs.route_from_coords(inputs.parse(text,'gpx'),args.step)
@@ -14,6 +14,7 @@ def main():
         elif 'points' in o:data=o
         else:data=inputs.route_from_coords(inputs.parse(text,'geojson'),args.step)
     if args.width is not None:opts['width']=args.width
+    if args.conform_seams:opts['conform_seams']=True
     raster=args.raster
     if args.ortho:
         opts['ortho']=True
