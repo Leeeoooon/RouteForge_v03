@@ -66,9 +66,22 @@ def elevations(coords):
         chunk=coords[i:i+100]
         q=urllib.parse.urlencode({'lon':'|'.join(f'{p[0]:.7f}' for p in chunk),'lat':'|'.join(f'{p[1]:.7f}' for p in chunk),'resource':'ign_rge_alti_wld','delimiter':'|','zonly':'false','measures':'false','indent':'false'})
         data=fetch('https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?'+q)
-        z=[float(p['z']) for p in data['elevations']]
-        if len(z)!=len(chunk) or any(not math.isfinite(v) or v<=-9000 for v in z): raise ValueError('Données IGN manquantes sur ce tracé.')
-        out.extend(z)
+        records = data.get('elevations') if isinstance(data, dict) else None
+        if not isinstance(records, list) or len(records) != len(chunk):
+            raise ValueError('Réponse IGN : nombre de points incorrect.')
+        for (lon, lat), record in zip(chunk, records):
+            if not isinstance(record, dict):
+                raise ValueError('Réponse IGN étendue attendue (lon, lat, z).')
+            try:
+                x = engine.number(record.get('lon'), 'Longitude IGN', -180, 180)
+                y = engine.number(record.get('lat'), 'Latitude IGN', -90, 90)
+                z = engine.number(record.get('z'), 'Altitude IGN', -500, 10000)
+            except ValueError as exc:
+                raise ValueError('Réponse IGN : coordonnées ou altitude invalides.') from exc
+            # La requête est arrondie à 7 décimales ; 1e-6° tolère les arrondis.
+            if abs(x-lon) > 1e-6 or abs(y-lat) > 1e-6:
+                raise ValueError('Réponse IGN : coordonnées différentes ou points désordonnés.')
+            out.append(z)
     return out
 
 def build(waypoints,step):
