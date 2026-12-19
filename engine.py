@@ -24,7 +24,7 @@ def validate(data):
     return p
 
 def settings(obj):
-    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt','conform_seams','cliff_facets','markings') if obj.get(k) is True}
+    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt','conform_seams','cliff_facets','markings','stage_gates') if obj.get(k) is True}
     return extra | {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
 
 def stations(p):
@@ -137,6 +137,21 @@ def geometry(data,opts=None,sampler=None):
     markers=[marker('AC_START_0',start),marker('AC_PIT_0',start,half*.45),marker('AC_HOTLAP_START_0',start)]
     for idx,i in enumerate((start,finish)):
         markers.extend([marker(f'AC_TIME_{idx}_L',i,half),marker(f'AC_TIME_{idx}_R',i,-half)])
+    if o.get('stage_gates'):
+        from bisect import bisect_right
+        if s[-1]<60:
+            raise ValueError('Prévoir au moins 60 m pour les portes de spéciale.')
+        for prefix,station in [('AC_AB_START',s[start]+12),('AC_AB_FINISH',s[-1]-12)]:
+            j=bisect_right(s,station)-1
+            if j>=finish or station<=s[start]:
+                raise ValueError('Espace insuffisant pour les portes de spéciale.')
+            a,b=p[j:j+2]
+            t=(station-s[j])/(s[j+1]-s[j])
+            x,y,z=[i+(k-i)*t for i,k in zip(a,b)]
+            dx,dy=direction(a,b)
+            for label,d in [('L',half+.5),('R',-half-.5)]:
+                markers.append(dict(name=prefix+'_'+label,heading=math.atan2(dy,dx),
+                                    position=[x-dy*d,y+dx*d,z+.5]))
     diagnostics = {}
     if sampler and o.get('terrain_grid'):
         offsets = [v[2] - sampler(*v[:2]) for v in p]
