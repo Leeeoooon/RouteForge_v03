@@ -79,6 +79,7 @@ def meshes(route,rows,sampler,opts):
         for poly in sh.get_parts(local(f)):
             if not poly.is_valid or not domain.covers(poly):
                 continue
+            poly = sh.orient_polygons(poly)
             buildings.append(poly)
             height = f.get('height')
             h = height if isinstance(height,(int,float)) and 0<height<=200 else 6

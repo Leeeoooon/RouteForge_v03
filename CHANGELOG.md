@@ -1,3 +1,7 @@
+# Intégration du 19 décembre 2026
+
+Fusion de la consolidation ChatGPT #1–#6 et conservation du décor BD TOPO local. Acquisition facultative du MNT LiDAR HD à 1 m. Comparaison reproductible du profil RGE ALTI à la D6 3D photogrammétrique. Variante distincte exportée en OBJ, BLEND et FBX. Audit XY strict et réimportation FBX vérifiés sur le cas réel.
+
 # 0.5 — Terrain triangulé et orthophoto
 
 Découpage des cellules autour des accotements, triangulation contrainte, UV géoréférencés et BD ORTHO dans les exports. Conservation des projets 0.3.

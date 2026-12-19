@@ -1,3 +1,7 @@
+Intégration V0.5 et D6 LiDAR — Windows, 19 décembre 2026
+78 tests Python (python -m unittest -v), 7 contrôles JS (node dev/test_ui_consistency.js), navigateur Edge/Playwright (python dev/browser_smoke.py).
+Pour le cas réel, définir ROUTEFORGE_REAL_PROJECT sur examples/carroz_d6_3d.json et ROUTEFORGE_CHROMIUM sur le chemin du navigateur. Le test vérifie l’acquisition et l’identité de la scène WebGL et du ZIP. L’audit strict et le contrôle de réimportation FBX sont décrits dans PROJECT_STATE.md.
+
 test_build (test_app.TestRoute.test_build) ... ok
 test_distance (test_app.TestRoute.test_distance) ... ok
 test_elevation (test_app.TestRoute.test_elevation) ... ok

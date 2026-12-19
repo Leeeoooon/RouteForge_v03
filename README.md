@@ -1,4 +1,9 @@
 # RouteForge — Windows
+
+## Circuit des Carroz prêt pour Blender et ksEditor
+
+Importer `examples/carroz_d6_3d.json`, acquérir le terrain du tracé, puis lancer le contrôle ou exporter le ZIP. Cette variante utilise l’axe 3D de la D6 et le MNT LiDAR HD à 1 m. La CLI accepte `--mnt-lidar` et `--ortho`. Le projet historique reste disponible pour la comparaison. Les diagnostics et la procédure de reproduction figurent dans [PROJECT_STATE.md](PROJECT_STATE.md).
+
 ## Version 0.5
 Le terrain triangulé découpe le relief autour des accotements. L’option **Texture aérienne IGN pour l’export** enregistre une image géoréférencée par ses UV en Lambert-93. Après avoir coché l’option, acquérir le terrain puis exporter. L’aperçu WebGL affiche la géométrie en couleurs indicatives. Les projets 0.3 conservent leurs bandes latérales. La CLI accepte `--ortho` pour acquérir le terrain et l’image ensemble. L’orthophoto couvre l’emprise du MNT, avec une dimension maximale de 2 048 pixels. Le relief et l’image peuvent provenir de campagnes différentes.
 
