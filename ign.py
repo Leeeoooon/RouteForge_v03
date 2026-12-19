@@ -113,8 +113,11 @@ def acquire_ortho(path):
     path = Path(path)
     target = path.with_suffix('.ortho.png')
     with rasterio.open(path) as src:
-        if src.tags().get('layer') not in (LAYER,LIDAR_LAYER) or src.crs is None or src.crs.to_epsg() != 2154:
-            raise ValueError('Acquérir le MNT IGN avant l’orthophoto.')
+        layer = src.tags().get('layer')
+        if layer not in (LAYER,LIDAR_LAYER,'CRAIG_MNT_LIDAR_HD_50CM') or src.crs is None or src.crs.to_epsg() != 2154:
+            raise ValueError('Acquérir le MNT IGN ou préparer le MNT CRAIG 50 cm avant l’orthophoto.')
+        if layer == 'CRAIG_MNT_LIDAR_HD_50CM' and (src.res != (.5,.5) or not src.tags().get('source')):
+            raise ValueError('MNT CRAIG 50 cm : résolution ou provenance manquante.')
         left,bottom,right,top = src.bounds
         pixel = max(.5, (right-left)/2048, (top-bottom)/2048)
         width,height = math.ceil((right-left)/pixel), math.ceil((top-bottom)/pixel)
