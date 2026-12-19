@@ -56,6 +56,7 @@ def bridge(project, start, end, transition=30., name='carroz_d6_approx'):
               max_grade_before_pct=max_grade(old),max_grade_after_pct=max_grade(z),
               note='Explicit approximation, not measured LiDAR dropout or clearance')
     r['source']=str(r.get('source',''))+' ; local estimated grade bridge, see profile_bridge'
+    r['profile_bridge']=copy.deepcopy(meta)
     result['profile_bridge']=meta
     return result
 
