@@ -16,7 +16,7 @@ def ac_xyz(points):
     return np.column_stack((v[:,0],v[:,2],-v[:,1]))
 
 
-def parts(codec, mesh, material):
+def parts(codec, mesh, material, foliage_distance=0):
     pos=ac_xyz(mesh['vertices'])
     uv=np.asarray(mesh['uv'])
     faces=np.asarray(mesh['faces'],dtype=int)
@@ -39,19 +39,32 @@ def parts(codec, mesh, material):
     fallback=np.eye(3)[np.argmin(abs(normals[missing]),axis=1)]
     tangents[missing]=np.cross(normals[missing],fallback)
     tangents/=np.maximum(np.linalg.norm(tangents,axis=1,keepdims=True),1e-12)
-    for offset in range(0,len(faces),21845):
-        ids,indices=np.unique(faces[offset:offset+21845].ravel(),return_inverse=True)
+    distance=foliage_distance if (mesh['name'],mesh['material'])==('TREES','foliage') else 0
+    groups=[faces]
+    if distance:
+        # All triangles in a generated crown share the uppermost vertex.
+        crowns=faces[np.arange(len(faces)),np.argmax(pos[faces,1],axis=1)]
+        cells=np.floor(pos[crowns][:,[0,2]]/100)
+        order=np.lexsort(cells.T)
+        cuts=np.flatnonzero(np.any(np.diff(cells[order],axis=0),axis=1))+1
+        groups=np.split(faces[order],cuts)
+    batches=(g[k:k+21845] for g in groups for k in range(0,len(g),21845))
+    for offset,batch in enumerate(batches):
+        ids,indices=np.unique(batch.ravel(),return_inverse=True)
         vertices=np.zeros(len(ids),codec.VERTEX)
         vertices['pos'],vertices['normal'],vertices['tangent']=pos[ids],normals[ids],tangents[ids]
         vertices['uv']=uv[ids]*[1,-1]
         center=(pos[ids].max(axis=0)+pos[ids].min(axis=0))/2
-        name=mesh['name']+(f'_{offset}' if offset else '')
+        name=mesh['name']+(f'_{offset if distance else offset*21845}' if offset else '')
+        radius=np.linalg.norm(pos[ids]-center,axis=1).max()
         yield codec.Node(2,name,1,vertices=vertices,indices=indices,material=material,
                          cast_shadows=1,visible=1,bs_center=center,
-                         bs_radius=np.linalg.norm(pos[ids]-center,axis=1).max())
+                         bs_radius=radius,lod_out=distance+radius if distance else 0)
 
 
-def convert(codec,folder,target):
+def convert(codec,folder,target,foliage_distance=0):
+    if not math.isfinite(foliage_distance) or foliage_distance<0:
+        raise ValueError("Distance de visibilité invalide.")
     scene=json.loads((folder/'scene.json').read_bytes())
     root=codec.Node(1,'RouteForge',1,matrix=np.eye(4).ravel())
     materials=[]
@@ -70,7 +83,7 @@ def convert(codec,folder,target):
                [('ksAmbient',.45),('ksDiffuse',.4),('ksSpecular',.02),('ksSpecularEXP',16)]]
         materials.append(codec.Material(name,'ksPerPixel',0,0,0,props,[('txDiffuse',0,name+'.dds')]))
     for m in scene['meshes']:
-        root.children.extend(parts(codec,m,names.index(m['material'])))
+        root.children.extend(parts(codec,m,names.index(m['material']),foliage_distance))
     for m in scene['markers']:
         h=m['heading']
         matrix=np.eye(4)
@@ -102,9 +115,10 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('folder',type=Path)
     p.add_argument('--codec',type=Path,required=True,help='Map2Lap src/track/kn5.py')
+    p.add_argument('--foliage-distance',type=float,default=0,help='Distance de visibilité des arbres en mètres (0 : illimitée)')
     args=p.parse_args()
     spec=importlib.util.spec_from_file_location('map2lap_kn5',args.codec)
     codec=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(codec)
     target=args.folder/'ac_template'/(args.folder.name+'.kn5')
-    convert(codec,args.folder,target)
+    convert(codec,args.folder,target,args.foliage_distance)

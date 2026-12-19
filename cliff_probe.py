@@ -66,20 +66,22 @@ def project(points, road):
     if np.any(length < .001):
         raise ValueError('Degenerate axis segment')
     station = np.r_[0, np.cumsum(length)]
-    result = []
-    chunk = max(1, min(2048, 1_000_000//len(d)))
-    for i in range(0,len(points),chunk):
-        xy = points[i:i+chunk,:2]
-        v = xy[:,None,:]-a[None,:,:2]
-        t = np.clip(np.sum(v*d[None,:,:2],axis=2)/length**2,0,1)
-        off = v-t[:,:,None]*d[None,:,:2]
-        dist2 = np.sum(off**2,axis=2)
-        j = np.argmin(dist2,axis=1); k = np.arange(len(xy)); u=t[k,j]
-        nearest = off[k,j]
-        lateral = (d[j,0]*nearest[:,1]-d[j,1]*nearest[:,0])/length[j]
-        result.append(np.column_stack((station[j]+u*length[j],lateral,
-            a[j,2]+u*d[j,2],np.sqrt(dist2[k,j]))))
-    return np.concatenate(result) if result else np.empty((0,4))
+    from shapely import STRtree, linestrings, points as make_points
+    tree=STRtree(linestrings(np.stack((a[:,:2],road[1:,:2]),axis=1)))
+    result=np.empty((len(points),4))
+    for start in range(0,len(points),8192):
+        xy=points[start:start+8192,:2]
+        row,segment=tree.query_nearest(make_points(xy),all_matches=True)
+        # Shared vertices and overlapping segments choose the first source segment.
+        j=np.full(len(xy),len(d),dtype=np.intp)
+        np.minimum.at(j,row,segment)
+        delta=xy-a[j,:2]
+        u=np.clip(np.sum(delta*d[j,:2],axis=1)/length[j]**2,0,1)
+        off=delta-u[:,None]*d[j,:2]
+        side=(d[j,0]*off[:,1]-d[j,1]*off[:,0])/length[j]
+        result[start:start+len(xy)]=np.column_stack((station[j]+u*length[j],side,
+            a[j,2]+u*d[j,2],np.hypot(off[:,0],off[:,1])))
+    return result
 
 
 def audit(points, road, *, half_width=2., cell=1., gap=2., min_returns=3):
