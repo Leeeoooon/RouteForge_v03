@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "name": "carroz_d6_cliff_investigation",
+  "diagnostic_point_lonlat": [
+    6.6147265,
+    46.0440265
+  ],
+  "radius_m": 100,
+  "location_status": "Station anormale historique 1340.72 m, position du surplomb exact non confirmée.",
+  "field_estimate_m": 10,
+  "field_estimate_status": "Ordre de grandeur donné par un utilisateur connaissant la route ; dimension exacte, point de mesure et incertitude non documentés. Ne pas traiter comme une cote mesurée ni imposer au maillage.",
+  "codex_observations": {
+    "rge_alti_api_m": 746.98,
+    "rge_alti_wms_m": 746.976,
+    "lidar_mnt_1m_m": 682.459,
+    "bdtopo_road_axis_m": 682.099,
+    "bdtopo_horizontal_offset_m": 1.61,
+    "rge_alti_on_bdtopo_axis_m": 738.84,
+    "reference": "PROJECT_STATE.md on codex/carroz-integration, commit 2f3de76be953e3be654ca73c98d8c1cdb17cde03"
+  },
+  "crs": {
+    "horizontal": "EPSG:2154",
+    "vertical": "NGF-IGN69 / EPSG:5720",
+    "point_geo": "WGS84 longitude, latitude"
+  },
+  "source_urls": {
+    "lidar_clouds": "https://www.data.gouv.fr/datasets/nuages-de-points-lidar-hd",
+    "regional_clouds": "https://www.data.gouv.fr/datasets/semis-de-points-lidar-hd-classe-auvergne-rhone-alpes-2021-2027",
+    "mnt_50cm": "https://www.data.gouv.fr/datasets/mnt-lidar-hd-grille-au-pas-de-50-cm-auvergne-rhone-alpes-2025-2027",
+    "mnt_74_resource": "https://www.data.gouv.fr/datasets/mnt-lidar-hd-grille-au-pas-de-50-cm-auvergne-rhone-alpes-2025-2027?resource_id=645eaaa1-5db5-4776-93f2-94cb8eeaf263",
+    "rge_alti": "https://www.data.gouv.fr/datasets/rge-alti-r",
+    "rge_source_dst_archive": "https://developers.google.com/earth-engine/datasets/catalog/IGN_RGE_ALTI_1M_2_0",
+    "stac": "https://browser.stac.teledetection.fr/collections/lidarhd",
+    "catalog_fields": "https://lidar.pages-forge.inrae.fr/lidarHD/articles/lidarHD.html",
+    "local_description": "https://www.lescarroz.com/equipement/montee-balme-les-carroz-les-carroz-daraches/"
+  },
+  "tile_key_expected": "0979_6556",
+  "tile_key_status": "Calculated from Lambert-93 1 km north-west grid convention; actual product filename, link and coverage not verified.",
+  "licence": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+  "catalog_live_status": "Not retrieved: network/DNS unavailable in development environment; execute catalog commands on Windows.",
+  "road_source": "examples/carroz_d6_3d.json; preserve original profile and all source observations.",
+  "roi_l93": [
+    979332.9070584164,
+    6555660.043597261,
+    979532.9070584164,
+    6555860.043597261
+  ],
+  "catalog_requests": {
+    "lidar": "https://data.geopf.fr/wfs/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=IGNF_LIDAR-HD_METADONNEE%3Ametadata&srsName=EPSG%3A2154&bbox=979332.907%2C6555660.044%2C979532.907%2C6555860.044%2CEPSG%3A2154&outputFormat=application%2Fjson&count=100",
+    "rge": "https://data.geopf.fr/wfs/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=ELEVATIONGRIDCOVERAGE.HIGHRES.QUALITY%3Asource_fra&srsName=EPSG%3A2154&bbox=979332.907%2C6555660.044%2C979532.907%2C6555860.044%2CEPSG%3A2154&outputFormat=application%2Fjson&count=100"
+  }
+}
