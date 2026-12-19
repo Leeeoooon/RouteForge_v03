@@ -24,7 +24,7 @@ def validate(data):
     return p
 
 def settings(obj):
-    extra = {k:True for k in ('terrain_grid','ortho','scenery') if obj.get(k) is True}
+    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt') if obj.get(k) is True}
     return extra | {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
 
 def stations(p):

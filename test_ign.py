@@ -38,6 +38,18 @@ class TerrainTests(unittest.TestCase):
             self.assertEqual(src.shape, (h, w))
             self.assertEqual(src.read(1)[64,64], left+top)
 
+    def test_lidar_layer_resolution_and_cache_identity(self):
+        def fake(x,y,w,h,**kwargs):
+            return np.full((h,w),650,dtype='float32')
+        with patch.object(ign,'tile',side_effect=fake) as tile:
+            alti = ign.acquire(self.route,{},self.folder)
+            lidar = ign.acquire(self.route,{'lidar_mnt':True},self.folder)
+            self.assertNotEqual(alti,lidar)
+            self.assertEqual(tile.call_args.kwargs,dict(layer=ign.LIDAR_LAYER,pixel=1))
+        with rasterio.open(lidar) as ds:
+            self.assertEqual(ds.res,(1,1))
+            self.assertEqual(ds.tags()['layer'],ign.LIDAR_LAYER)
+
     def test_partial_download_cleanup(self):
         with patch.object(ign, 'tile', side_effect=TimeoutError):
             with self.assertRaises(TimeoutError):

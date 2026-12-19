@@ -35,6 +35,21 @@ try:
         if os.environ.get('ROUTEFORGE_SCREENSHOT'):page.screenshot(path=os.environ['ROUTEFORGE_SCREENSHOT'],full_page=True)
         page.locator('#raster').fill('absent.tif');assert page.evaluate('exact') is None
         page.locator('#quality').click();page.wait_for_function("document.querySelector('#status').textContent.includes('introuvable')")
+        project = os.environ.get('ROUTEFORGE_REAL_PROJECT')
+        if project:
+            expected=json.loads(Path(project).read_bytes())
+            page.locator('#importfile').set_input_files(project)
+            page.wait_for_function("document.querySelector('#lidar_mnt').checked")
+            page.locator('#terrain').click()
+            page.wait_for_function("document.querySelector('#status').textContent.includes('MNT IGN disponible')")
+            page.locator('#quality').click()
+            page.wait_for_function("document.querySelector('#renderinfo').textContent.includes('terrain raster')")
+            with page.expect_download() as downloaded:
+                page.locator('#bundle').click()
+            with zipfile.ZipFile(downloaded.value.path()) as z:
+                scene=json.loads(z.read(expected['name']+'/scene.json'))
+                assert scene==page.evaluate('exact')
+                print(f"Projet réel : {scene['stats']['triangles']} triangles, parité WebGL/ZIP.")
         assert not errors,errors
         browser.close()
         # Browser with WebGL disabled exercises the actual Canvas fallback.
