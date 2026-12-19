@@ -20,7 +20,7 @@ def acquire(path):
     if target.is_file():
         return target
     with rasterio.open(path) as src:
-        if src.tags().get('layer') not in (LAYER,LIDAR_LAYER) or src.crs.to_epsg() != 2154:
+        if src.tags().get('layer') not in (LAYER,LIDAR_LAYER,'CRAIG_MNT_LIDAR_HD_50CM') or src.crs.to_epsg() != 2154:
             raise ValueError('Le décor BD TOPO exige un extrait IGN RouteForge.')
         bbox = ','.join(map(str,src.bounds))+',EPSG:2154'
     data = {'service':WFS,'licence':LICENCE,'provider':'IGN BD TOPO',

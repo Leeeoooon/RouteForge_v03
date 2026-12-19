@@ -59,7 +59,7 @@ def convert(codec,folder,target):
     names=sorted({m['material'] for m in scene['meshes']})
     for name in names:
         image=folder/'texture'/(name+'.png')
-        colors={'rock':(120,115,107),'facade':(153,133,112),'foliage':(38,82,33)}
+        colors={'paint':(230,230,219),'rock':(120,115,107),'facade':(153,133,112),'foliage':(38,82,33)}
         if not image.exists() and name not in colors:
             raise ValueError(f'Texture absente : {name}')
         with (Image.open(image) if image.exists() else Image.new('RGB',(4,4),colors[name])) as img:

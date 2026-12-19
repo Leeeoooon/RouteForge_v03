@@ -24,7 +24,7 @@ def validate(data):
     return p
 
 def settings(obj):
-    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt','conform_seams','cliff_facets') if obj.get(k) is True}
+    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt','conform_seams','cliff_facets','markings') if obj.get(k) is True}
     return extra | {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
 
 def stations(p):
@@ -117,6 +117,9 @@ def geometry(data,opts=None,sampler=None):
             raise ValueError('Le décor exige le terrain triangulé et son GeoTIFF.')
         import scenery
         meshes.extend(scenery.meshes(data,rows,sampler,o))
+    if o.get('markings'):
+        from markings import centerline
+        meshes.append(centerline(rows,s))
     if o.get('cliff_facets'):
         if not sampler:
             raise ValueError('GeoTIFF requis pour les facettes.')
@@ -166,6 +169,8 @@ def package(data,opts,name,sampler=None):
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
         def put(path,content):z.writestr(ident+'/'+path,content)
         ortho_mtl = ''
+        if g['settings'].get('markings'):
+            ortho_mtl += '\nnewmtl paint\nKd 0.9 0.9 0.86\n'
         if g['settings'].get('cliff_facets'):
             cliff=json.loads(Path(sampler.ds.name).with_suffix('.cliff.json').read_bytes())
             put('cliff-source.json',json.dumps({k:v for k,v in cliff.items() if k!='mesh'},ensure_ascii=False))
