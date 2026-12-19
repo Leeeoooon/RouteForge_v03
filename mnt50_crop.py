@@ -41,11 +41,11 @@ def checked_source(source):
         return source
     if urlsplit(source).scheme != 'https':
         raise ValueError('HTTPS required for a remote COG')
-    req = Request(source,headers={'Range':'bytes=0-0','Accept-Encoding':'identity',
+    req = Request(source,headers={'Range':'bytes=0-63','Accept-Encoding':'identity',
                                   'User-Agent':'RouteForge/50cm-crop'})
     with urlopen(req,timeout=20) as res:
-        if res.status != 206 or not res.headers.get('Content-Range','').startswith('bytes 0-0/'):
-            raise ValueError('Server did not confirm a one-byte range; use a local GeoTIFF tile')
+        if res.status != 206 or not res.headers.get('Content-Range','').startswith('bytes 0-63/'):
+            raise ValueError('Server did not confirm a 64-byte range; use a local GeoTIFF tile')
         if urlsplit(res.geturl()).scheme != 'https':
             raise ValueError('Non-HTTPS redirect rejected')
         return '/vsicurl/'+res.geturl()

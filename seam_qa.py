@@ -47,7 +47,7 @@ def _boundary(mesh):
     return [e for e, n in counts.items() if n == 1], sum(n > 2 for n in counts.values())
 
 
-def plan(meshes, xy_tol=1e-6, z_tol=1e-4, pair_budget=MAX_PAIRS):
+def plan(meshes, xy_tol=1e-6, z_tol=1e-4, pair_budget=MAX_PAIRS, targets=None):
     """Detect boundary vertices lying on other ground mesh edges (not arbitrary gaps)."""
     from shapely import Point, LineString, STRtree
     if not (math.isfinite(xy_tol) and 0 < xy_tol <= .01 and math.isfinite(z_tol) and 0 < z_tol <= .05):
@@ -97,6 +97,8 @@ def plan(meshes, xy_tol=1e-6, z_tol=1e-4, pair_budget=MAX_PAIRS):
                     examples.append(dict(edge_mesh=meshes[mi]['name'],edge=[a,b],other_mesh=meshes[mj]['name'],other_vertex=vi,gap_z_m=dz))
             elif xy_tol/length < t < 1-xy_tol/length:
                 splits[(mi,a,b)].append(t)
+                if targets is not None:
+                    targets[(mi,a,b,t)]=p[:2]
         if not complete: break
     # Merge candidate split positions that are numerically coincident.
     for key,ts in splits.items():
@@ -118,7 +120,8 @@ def conform(meshes, xy_tol=1e-6, z_tol=1e-4):
     """Split long edges with matching boundary vertices, preserve planes/winding/UVs.
     Refuse to alter meshes if any height mismatch or incomplete audit is detected.
     """
-    report,splits=plan(meshes,xy_tol,z_tol)
+    targets={}
+    report,splits=plan(meshes,xy_tol,z_tol,targets=targets)
     if not report['complete'] or report['height_mismatch_pairs'] or report['nonmanifold_index_edges']:
         raise ValueError('Seam repair refused: inspect incomplete audit, height mismatches or nonmanifold edges')
     result=copy.deepcopy(meshes)
@@ -130,7 +133,7 @@ def conform(meshes, xy_tol=1e-6, z_tol=1e-4):
         def add(p,tex):
             i=len(vertices);vertices.append(p);uv.append(tex);return i
         for (a,b),ts in sorted(edges.items()):
-            edge_ids[(a,b)]=[add([x+(y-x)*t for x,y in zip(vertices[a],vertices[b])],
+            edge_ids[(a,b)]=[add([*targets[(mi,a,b,t)],vertices[a][2]+t*(vertices[b][2]-vertices[a][2])],
                                  [x+(y-x)*t for x,y in zip(uv[a],uv[b])]) for t in ts]
         new=[]
         for f in faces:

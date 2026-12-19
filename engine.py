@@ -24,7 +24,7 @@ def validate(data):
     return p
 
 def settings(obj):
-    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt','conform_seams') if obj.get(k) is True}
+    extra = {k:True for k in ('terrain_grid','ortho','scenery','lidar_mnt','conform_seams','cliff_facets') if obj.get(k) is True}
     return extra | {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
 
 def stations(p):
@@ -117,6 +117,15 @@ def geometry(data,opts=None,sampler=None):
             raise ValueError('Le décor exige le terrain triangulé et son GeoTIFF.')
         import scenery
         meshes.extend(scenery.meshes(data,rows,sampler,o))
+    if o.get('cliff_facets'):
+        if not sampler:
+            raise ValueError('GeoTIFF requis pour les facettes.')
+        sidecar=Path(sampler.ds.name).with_suffix('.cliff.json')
+        cliff=json.loads(sidecar.read_bytes())
+        lon,lat=data['geo'][0]
+        if cliff['reference'] != [lon,lat,data['altitudes'][0],data.get('projection_lat',lat)]:
+            raise ValueError('Repère des facettes incompatible.')
+        meshes.append(cliff['mesh'])
     def marker(name,i,lateral=0):
         a=p[max(0,i-1)];b=p[min(len(p)-1,i+1)];v=p[i];
         if math.dist(a[:2],b[:2])<.001:a,b=(v,p[i+1]) if i<len(p)-1 else (p[i-1],v)
@@ -157,6 +166,11 @@ def package(data,opts,name,sampler=None):
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
         def put(path,content):z.writestr(ident+'/'+path,content)
         ortho_mtl = ''
+        if g['settings'].get('cliff_facets'):
+            cliff=json.loads(Path(sampler.ds.name).with_suffix('.cliff.json').read_bytes())
+            put('cliff-source.json',json.dumps({k:v for k,v in cliff.items() if k!='mesh'},ensure_ascii=False))
+            ortho_mtl += '\nnewmtl rock\nKd 0.47 0.45 0.42\n'
+
         if g['settings'].get('scenery'):
             src = json.loads(Path(sampler.ds.name).with_suffix('.bdtopo.json').read_bytes())
             put('decor-source.json',json.dumps({k:v for k,v in src.items() if k not in ('batiment','zone_de_vegetation')} |
