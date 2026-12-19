@@ -17,7 +17,7 @@ class TestRoute(unittest.TestCase):
     def test_invalid(self):
         with self.assertRaises(ValueError): app.build([[0,0]],10)
     def test_elevation(self):
-        with patch.object(app,'fetch',return_value={'elevations':[{'z':800},{'z':801}]}): self.assertEqual(app.elevations([[6,46],[6,46.001]]),[800,801])
-        with patch.object(app,'fetch',return_value={'elevations':[{'z':-99999}]}):
+        with patch.object(app,'fetch',return_value={'elevations':[{'lon':6,'lat':46,'z':800},{'lon':6,'lat':46.001,'z':801}]}): self.assertEqual(app.elevations([[6,46],[6,46.001]]),[800,801])
+        with patch.object(app,'fetch',return_value={'elevations':[{'lon':6,'lat':46,'z':-99999}]}):
             with self.assertRaises(ValueError): app.elevations([[6,46]])
 if __name__=='__main__': unittest.main()

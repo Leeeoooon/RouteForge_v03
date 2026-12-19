@@ -1,10 +1,12 @@
 """CLI for reproducible RouteForge builds (no browser required)."""
-import argparse,json
+import argparse,json,os,tempfile
 from pathlib import Path
 import engine,inputs
 
 def main():
-    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);p.add_argument('--terrain-ign',action='store_true',help='Extraire le MNT du tracé');p.add_argument('--ortho',action='store_true',help='Acquérir la BD ORTHO avec le terrain IGN');args=p.parse_args();text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
+    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);p.add_argument('--terrain-ign',action='store_true',help='Extraire le MNT du tracé');p.add_argument('--ortho',action='store_true',help='Acquérir la BD ORTHO avec le terrain IGN');args=p.parse_args()
+    if args.output.resolve() == args.input.resolve():p.error('Le ZIP ne peut pas écraser le fichier source.')
+    text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
     if args.input.suffix.lower()=='.gpx':data=inputs.route_from_coords(inputs.parse(text,'gpx'),args.step)
     else:
         o=json.loads(text)
@@ -28,9 +30,18 @@ def main():
             p.error('Nom de raster de projet invalide ; utiliser --raster.')
         raster=engine.ROOT/'rasters'/project_raster
         if not raster.is_file():p.error('Raster du projet absent dans rasters/ ; indiquer --raster.')
+    if raster and args.output.resolve() == raster.resolve():
+        p.error('Le ZIP ne peut pas écraser le GeoTIFF source.')
     sampler=inputs.RasterSampler(raster,data) if raster else None
-    try:args.output.write_bytes(engine.package(data,opts,name,sampler))
+    temp=None
+    try:
+        raw=engine.package(data,opts,name,sampler)
+        with tempfile.NamedTemporaryFile(dir=args.output.parent, suffix='.tmp', delete=False) as f:
+            temp=Path(f.name)
+            f.write(raw)
+        os.replace(temp,args.output)
     finally:
+        if temp:temp.unlink(missing_ok=True)
         if sampler:sampler.close()
     print(args.output)
 if __name__=='__main__':main()
