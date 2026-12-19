@@ -97,3 +97,52 @@ def acquire(route, settings, folder):
     finally:
         temp.unlink(missing_ok=True)
     return target
+
+ORTHO_LAYER = 'ORTHOIMAGERY.ORTHOPHOTOS'
+
+
+def acquire_ortho(path):
+    import io
+    import rasterio
+    from PIL import Image, PngImagePlugin
+    path = Path(path)
+    target = path.with_suffix('.ortho.png')
+    with rasterio.open(path) as src:
+        if src.tags().get('layer') != LAYER or src.crs.to_epsg() != 2154:
+            raise ValueError('Acquérir le MNT IGN avant l’orthophoto.')
+        left,bottom,right,top = src.bounds
+        pixel = max(.5, (right-left)/2048, (top-bottom)/2048)
+        width,height = math.ceil((right-left)/pixel), math.ceil((top-bottom)/pixel)
+    if target.exists():
+        with Image.open(target) as img:
+            if img.size == (width,height) and img.info.get('layer') == ORTHO_LAYER:
+                img.verify()
+                return target
+    params = dict(SERVICE='WMS', VERSION='1.3.0', REQUEST='GetMap', LAYERS=ORTHO_LAYER,
+                  CRS='EPSG:2154', STYLES='', FORMAT='image/png', TRANSPARENT='TRUE',
+                  WIDTH=width, HEIGHT=height, BBOX=f'{left},{bottom},{right},{top}')
+    url = SERVICE+'?'+urlencode(params)
+    with urlopen(Request(url,headers={'User-Agent':'RouteForge/0.5'}),timeout=45) as res:
+        if res.headers.get_content_type() != 'image/png':
+            raise ValueError('Orthophoto IGN indisponible.')
+        raw = res.read(22_000_001)
+    if len(raw)>22_000_000:
+        raise ValueError('Orthophoto trop volumineuse.')
+    with Image.open(io.BytesIO(raw)) as img:
+        if img.format != 'PNG' or img.size != (width,height):
+            raise ValueError('Dimensions orthophoto incorrectes.')
+        rgba = img.convert('RGBA')
+        if rgba.getchannel('A').getextrema()[0] != 255:
+            raise ValueError('Couverture orthophoto incomplète.')
+        meta = PngImagePlugin.PngInfo()
+        for k,v in dict(layer=ORTHO_LAYER,service=url,provider='IGN',licence=LICENCE,
+                        acquired=datetime.now(timezone.utc).isoformat()).items():
+            meta.add_text(k,v)
+        with tempfile.NamedTemporaryFile(dir=path.parent, suffix='.png',delete=False) as tmp:
+            temp = Path(tmp.name)
+        try:
+            rgba.convert('RGB').save(temp,pnginfo=meta)
+            os.replace(temp,target)
+        finally:
+            temp.unlink(missing_ok=True)
+    return target

@@ -3,3 +3,4 @@ __pycache__/
 cache/
 outputs/
 rasters/ign_*.tif
+rasters/ign_*.ortho.png

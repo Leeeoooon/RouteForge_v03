@@ -1,5 +1,8 @@
 # RouteForge — Windows
-## Version 0.4
+## Version 0.5
+Le terrain triangulé découpe le relief autour des accotements. L’option **Texture aérienne IGN pour l’export** enregistre une image géoréférencée par ses UV en Lambert-93. Après avoir coché l’option, acquérir le terrain puis exporter. L’aperçu WebGL affiche la géométrie en couleurs indicatives. Les projets 0.3 conservent leurs bandes latérales. La CLI accepte `--ortho` pour acquérir le terrain et l’image ensemble. L’orthophoto couvre l’emprise du MNT, avec une dimension maximale de 2 048 pixels. Le relief et l’image peuvent provenir de campagnes différentes.
+
+## Acquisition du terrain (0.4)
 Lancer `Lancer_RouteForge.bat`. Choisir le tronçon des Carroz, ajuster les coordonnées, générer la route, puis cliquer sur **Acquérir le terrain IGN du tracé** et contrôler le maillage. Le projet `examples/carroz_balme.json` permet de reprendre le tracé hors ligne. Pour recréer le raster et exporter, utiliser la commande suivante.
 
 ```powershell

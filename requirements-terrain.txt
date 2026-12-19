@@ -1,2 +1,4 @@
 rasterio
 pyproj
+shapely>=2.1
+Pillow

@@ -113,6 +113,8 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path=='/api/terrain':
                 import ign
                 path = ign.acquire(obj['route'], opts, ROOT/'rasters')
+                if opts.get('ortho') is True:
+                    ign.acquire_ortho(path)
                 return self.send_json({'raster':path.name, 'bytes':path.stat().st_size})
             if self.path=='/api/build':return self.send_json(build(obj['waypoints'],float(obj.get('step',10))))
             if self.path=='/api/import':return self.send_json(inputs.route_from_coords(inputs.parse(obj['text'],obj['format']),float(obj.get('step',10))))

@@ -50,14 +50,22 @@ class RasterSampler:
             if not isinstance(p,list) or len(p)!=2:raise ValueError('Géoréférencement invalide.')
             engine.number(p[0],'Longitude',-180,180);engine.number(p[1],'Latitude',-89.99,89.99)
         self.lon,self.lat=geo[0];self.projection_lat=engine.number(data.get('projection_lat',self.lat),'Latitude de projection',-89.99,89.99);self.base=data['altitudes'][0];self.scale=math.pi*engine.R/180
+        self.ortho_path=Path(path).with_suffix('.ortho.png')
         self.ds=rasterio.open(path)
         try:
             if not self.ds.crs:raise ValueError('CRS GeoTIFF absent.')
             self.transform=Transformer.from_crs('EPSG:4326',self.ds.crs,always_xy=True)
         except Exception:
             self.ds.close();raise
+    def projected(self,x,y):
+        lon=self.lon+x/(self.scale*math.cos(math.radians(self.projection_lat)));lat=self.lat+y/self.scale
+        return self.transform.transform(lon,lat)
+    def ortho_uv(self,x,y):
+        xx,yy=self.projected(x,y)
+        left,bottom,right,top=self.ds.bounds
+        return [(xx-left)/(right-left),(yy-bottom)/(top-bottom)]
     def __call__(self,x,y):
-        lon=self.lon+x/(self.scale*math.cos(math.radians(self.projection_lat)));lat=self.lat+y/self.scale;xx,yy=self.transform.transform(lon,lat)
+        xx,yy=self.projected(x,y)
         v=next(self.ds.sample([(xx,yy)],masked=True))[0]
         if getattr(v,'mask',False) or not math.isfinite(float(v)) or not(self.ds.bounds.left<=xx<=self.ds.bounds.right and self.ds.bounds.bottom<=yy<=self.ds.bounds.top):raise ValueError('Raster incomplet sur le corridor ; choisir un MNT couvrant toute la zone.')
         return float(v)-self.base

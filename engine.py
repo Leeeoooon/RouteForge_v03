@@ -22,7 +22,8 @@ def validate(data):
     return p
 
 def settings(obj):
-    return {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
+    extra = {k:True for k in ('terrain_grid','ortho') if obj.get(k) is True}
+    return extra | {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
 
 def stations(p):
     s=[0.]
@@ -75,7 +76,12 @@ def geometry(data,opts=None,sampler=None):
                 a=i*n+j;b=a+n;faces.extend([[a,b,a+1],[a+1,b,b+1]])
         meshes.append(dict(name=name,vertices=vertices,uv=uv,faces=faces,material=mat))
     # Optional real raster corridor: independent strip per side, joined to shoulder.
-    if sampler:
+    if o.get('ortho') and (not sampler or not o.get('terrain_grid') or not sampler.ortho_path.is_file()):
+        raise ValueError('Acquérir le terrain IGN et son orthophoto avant le contrôle.')
+    if sampler and o.get('terrain_grid'):
+        from terrain_grid import mesh
+        meshes.append(mesh(p, rows, sampler, o))
+    elif sampler:
         if o['terrain_width']<=half+shoulder:warnings.append('Demi-largeur du terrain inférieure aux accotements : aucun corridor raster ajouté.')
         for side in (-1,1):
             edge=0 if side==-1 else 4; verts=[]; uv=[]; faces=[]; dist=max(0,o['terrain_width']-half-shoulder); n=max(2,math.ceil(dist/o['terrain_step'])+1)
@@ -105,7 +111,13 @@ def geometry(data,opts=None,sampler=None):
     markers=[marker('AC_START_0',start),marker('AC_PIT_0',start,half*.45),marker('AC_HOTLAP_START_0',start)]
     for idx,i in enumerate((start,finish)):
         markers.extend([marker(f'AC_TIME_{idx}_L',i,half),marker(f'AC_TIME_{idx}_R',i,-half)])
-    return dict(meshes=meshes,markers=markers,points=p,stations=s,settings=o,stats={'length_m':s[-1],'gain_m':sum(max(0,b[2]-a[2]) for a,b in zip(p,p[1:])),'max_grade_pct':max(map(abs,grades)),'vertices':sum(len(m['vertices']) for m in meshes),'triangles':sum(len(m['faces']) for m in meshes)},warnings=warnings)
+    diagnostics = {}
+    if sampler and o.get('terrain_grid'):
+        offsets = [v[2] - sampler(*v[:2]) for v in p]
+        diagnostics = {'road_minus_mnt_mean_m':sum(offsets)/len(offsets),
+                       'road_minus_mnt_rmse_m':math.sqrt(sum(d*d for d in offsets)/len(offsets)),
+                       'road_minus_mnt_max_abs_m':max(map(abs,offsets))}
+    return dict(meshes=meshes,markers=markers,points=p,stations=s,settings=o,stats={**diagnostics,'length_m':s[-1],'gain_m':sum(max(0,b[2]-a[2]) for a,b in zip(p,p[1:])),'max_grade_pct':max(map(abs,grades)),'vertices':sum(len(m['vertices']) for m in meshes),'triangles':sum(len(m['faces']) for m in meshes)},warnings=warnings)
 
 def obj(g):
     out=['# RouteForge 0.3 | metres | X east Y north Z up','mtllib track.mtl']; n=0
@@ -123,15 +135,19 @@ def slug(name):return re.sub(r'[^a-z0-9_-]+','_',str(name).lower()).strip('_')[:
 
 def package(data,opts,name,sampler=None):
     g=geometry(data,opts,sampler); ident=slug(name); buf=io.BytesIO(); info={'name':str(name)[:80],'description':'Prototype RouteForge - vérifier avant usage','length':f"{g['stats']['length_m']:.0f} m",'width':f"{g['settings']['width']:g} m",'pitboxes':'1','run':'point-to-point','tags':['road','prototype'],'country':'','city':'','author':'RouteForge'}
-    project={'version':3,'name':name,'route':data,'settings':g['settings']}
+    project={'version':5,'name':name,'route':data,'settings':g['settings']}
     if sampler and getattr(sampler,'ds',None):project['raster']=Path(sampler.ds.name).name
     surfaces='';
     for i,(key,friction,dirty) in enumerate([('ROAD',.98,0),('GRASS',.6,1)]):
         surfaces+=f'[SURFACE_{i}]\nKEY={key}\nFRICTION={friction}\nDAMPING=0\nWAV=\nWAV_PITCH=0\nFF_EFFECT=NULL\nDIRT_ADDITIVE={dirty}\nIS_VALID_TRACK={1-dirty}\nBLACK_FLAG_TIME=0\nIS_PITLANE=0\nVIBRATION_GAIN=0\nVIBRATION_LENGTH=0\n\n'
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
         def put(path,content):z.writestr(ident+'/'+path,content)
+        ortho_mtl = ''
+        if g['settings'].get('ortho'):
+            put('texture/ortho.png',sampler.ortho_path.read_bytes())
+            ortho_mtl = '\nnewmtl ortho\nKd 1 1 1\nmap_Kd texture/ortho.png\n'
         if sampler and getattr(sampler,'ds',None):
             put('terrain-source.json',json.dumps({'file':project['raster'],'crs':str(sampler.ds.crs),'resolution':sampler.ds.res,'tags':sampler.ds.tags()},ensure_ascii=False,indent=2))
-        put('project.json',json.dumps(project,ensure_ascii=False));put('scene.json',json.dumps(g,separators=(',',':')));put('track.obj',obj(g));put('track.mtl','newmtl asphalt\nKd 0.20 0.21 0.22\nmap_Kd texture/asphalt.png\n\nnewmtl grass\nKd 0.2 0.35 0.18\nmap_Kd texture/grass.png\n');put('texture/asphalt.png',png((58,60,62),2));put('texture/grass.png',png((68,101,46),4));put('build_blender.py',(ROOT/'build_blender.py').read_text(encoding='utf-8'));put('ac_template/data/surfaces.ini',surfaces);put('ac_template/ui/ui_track.json',json.dumps(info,ensure_ascii=False,indent=2));put('ac_template/models.ini',f'[MODEL_0]\nFILE={ident}.kn5\nPOSITION=0,0,0\nROTATION=0,0,0\n');put('quality.json',json.dumps({'stats':g['stats'],'warnings':g['warnings']},ensure_ascii=False,indent=2));put('ATTRIBUTIONS.txt',str(data.get('source','Import utilisateur'))+'\n© OpenStreetMap contributors (where applicable): https://www.openstreetmap.org/copyright\nIGN (where applicable): https://geoservices.ign.fr/\nTextures synthétiques RouteForge. Conserver les licences des rasters importés.\n');put('README.txt',f'Projet {ident}\nPas de KN5 inclus.\nOuvrir Blender > Scripting > build_blender.py > Run Script, ou blender -b --python build_blender.py.\nPuis ouvrir track.fbx dans ksEditor, vérifier matériaux, orientation des marqueurs et collisions, exporter {ident}.kn5 dans ac_template, puis copier ac_template dans content/tracks/{ident}. Ne pas écraser une piste existante.\nMode point à point expérimental ; aucun AI spline, timing non testé. Voir quality.json.\n')
+        put('project.json',json.dumps(project,ensure_ascii=False));put('scene.json',json.dumps(g,separators=(',',':')));put('track.obj',obj(g));put('track.mtl','newmtl asphalt\nKd 0.20 0.21 0.22\nmap_Kd texture/asphalt.png\n\nnewmtl grass\nKd 0.2 0.35 0.18\nmap_Kd texture/grass.png\n'+ortho_mtl);put('texture/asphalt.png',png((58,60,62),2));put('texture/grass.png',png((68,101,46),4));put('build_blender.py',(ROOT/'build_blender.py').read_text(encoding='utf-8'));put('ac_template/data/surfaces.ini',surfaces);put('ac_template/ui/ui_track.json',json.dumps(info,ensure_ascii=False,indent=2));put('ac_template/models.ini',f'[MODEL_0]\nFILE={ident}.kn5\nPOSITION=0,0,0\nROTATION=0,0,0\n');put('quality.json',json.dumps({'stats':g['stats'],'warnings':g['warnings']},ensure_ascii=False,indent=2));put('ATTRIBUTIONS.txt',str(data.get('source','Import utilisateur'))+'\n© OpenStreetMap contributors (where applicable): https://www.openstreetmap.org/copyright\nIGN (where applicable): https://geoservices.ign.fr/\nFond de terrain orthophoto si présent : IGN BD ORTHO, Licence Ouverte 2.0 ; date et source dans texture/ortho.png. Matériaux procéduraux RouteForge. Conserver les licences des rasters importés.\n');put('README.txt',f'Projet {ident}\nPas de KN5 inclus.\nOuvrir Blender > Scripting > build_blender.py > Run Script, ou blender -b --python build_blender.py.\nPuis ouvrir track.fbx dans ksEditor, vérifier matériaux, orientation des marqueurs et collisions, exporter {ident}.kn5 dans ac_template, puis copier ac_template dans content/tracks/{ident}. Ne pas écraser une piste existante.\nMode point à point expérimental ; aucun AI spline, timing non testé. Voir quality.json.\n')
         f=io.StringIO(); wr=csv.writer(f);wr.writerow(['distance_m','x_m','y_m','z_m']);wr.writerows([[s,*p] for s,p in zip(g['stations'],g['points'])]);put('profile.csv',f.getvalue())
     return buf.getvalue()

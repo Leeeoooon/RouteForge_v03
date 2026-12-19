@@ -1,3 +1,7 @@
+# 0.5 — Terrain triangulé et orthophoto
+
+Découpage des cellules autour des accotements, triangulation contrainte, UV géoréférencés et BD ORTHO dans les exports. Conservation des projets 0.3.
+
 # 0.4 — Terrain IGN
 
 Acquisition RGE ALTI depuis l’interface et la CLI, cache GeoTIFF et provenance embarquée. Tronçon réel reproductible près de Balme. Test Edge WebGL2 et repli Canvas exécutés sous Windows.
