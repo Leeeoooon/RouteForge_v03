@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import engine
+from raster_cache import valid_mnt, valid_ortho
 
 SERVICE = 'https://data.geopf.fr/wms-r/wms'
 LAYER = 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES'
@@ -70,10 +71,9 @@ def acquire(route, settings, folder):
     folder = Path(folder)
     folder.mkdir(exist_ok=True, parents=True)
     target = folder/f'ign_{key}.tif'
-    if target.exists():
-        with rasterio.open(target) as src:
-            if src.tags().get('request_id') == key:
-                return target
+    if target.exists() and valid_mnt(target, key=key, layer=LAYER, width=width,
+                                     height=height, transform=from_origin(left, top, PIXEL, PIXEL)):
+        return target
     with tempfile.NamedTemporaryFile(dir=folder, suffix='.tif', delete=False) as tmp:
         temp = Path(tmp.name)
     try:
@@ -108,20 +108,18 @@ def acquire_ortho(path):
     path = Path(path)
     target = path.with_suffix('.ortho.png')
     with rasterio.open(path) as src:
-        if src.tags().get('layer') != LAYER or src.crs.to_epsg() != 2154:
+        if src.tags().get('layer') != LAYER or src.crs is None or src.crs.to_epsg() != 2154:
             raise ValueError('Acquérir le MNT IGN avant l’orthophoto.')
         left,bottom,right,top = src.bounds
         pixel = max(.5, (right-left)/2048, (top-bottom)/2048)
         width,height = math.ceil((right-left)/pixel), math.ceil((top-bottom)/pixel)
-    if target.exists():
-        with Image.open(target) as img:
-            if img.size == (width,height) and img.info.get('layer') == ORTHO_LAYER:
-                img.verify()
-                return target
     params = dict(SERVICE='WMS', VERSION='1.3.0', REQUEST='GetMap', LAYERS=ORTHO_LAYER,
                   CRS='EPSG:2154', STYLES='', FORMAT='image/png', TRANSPARENT='TRUE',
                   WIDTH=width, HEIGHT=height, BBOX=f'{left},{bottom},{right},{top}')
     url = SERVICE+'?'+urlencode(params)
+    if target.exists() and valid_ortho(target, width=width, height=height,
+                                       service_url=url, layer=ORTHO_LAYER, licence=LICENCE):
+        return target
     with urlopen(Request(url,headers={'User-Agent':'RouteForge/0.5'}),timeout=45) as res:
         if res.headers.get_content_type() != 'image/png':
             raise ValueError('Orthophoto IGN indisponible.')
