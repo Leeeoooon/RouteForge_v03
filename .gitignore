@@ -4,3 +4,4 @@ cache/
 outputs/
 rasters/ign_*.tif
 rasters/ign_*.ortho.png
+rasters/ign_*.bdtopo.json

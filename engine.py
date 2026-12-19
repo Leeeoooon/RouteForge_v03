@@ -22,7 +22,7 @@ def validate(data):
     return p
 
 def settings(obj):
-    extra = {k:True for k in ('terrain_grid','ortho') if obj.get(k) is True}
+    extra = {k:True for k in ('terrain_grid','ortho','scenery') if obj.get(k) is True}
     return extra | {k:number(obj.get(k,default),k,lo,hi) for k,default,lo,hi in [('width',6,3,16),('shoulder',8,1,30),('crown',2,0,5),('bank',0,0,12),('smooth',0,0,50),('terrain_width',50,10,250),('terrain_step',10,2,50)]}
 
 def stations(p):
@@ -103,6 +103,11 @@ def geometry(data,opts=None,sampler=None):
         for a,b,c in m['faces']:
             x,y,z=[m['vertices'][k] for k in (a,b,c)]; cross=(y[0]-x[0])*(z[1]-x[1])-(y[1]-x[1])*(z[0]-x[0]);bad+=cross<=1e-8
         if bad:warnings.append(f"{m['name']}: {bad} triangles retournés/dégénérés en XY.")
+    if o.get('scenery'):
+        if not sampler or not o.get('terrain_grid'):
+            raise ValueError('Le décor exige le terrain triangulé et son GeoTIFF.')
+        import scenery
+        meshes.extend(scenery.meshes(data,rows,sampler,o))
     def marker(name,i,lateral=0):
         a=p[max(0,i-1)];b=p[min(len(p)-1,i+1)];v=p[i];
         if math.dist(a[:2],b[:2])<.001:a,b=(v,p[i+1]) if i<len(p)-1 else (p[i-1],v)
@@ -143,9 +148,16 @@ def package(data,opts,name,sampler=None):
     with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
         def put(path,content):z.writestr(ident+'/'+path,content)
         ortho_mtl = ''
+        if g['settings'].get('scenery'):
+            src = json.loads(Path(sampler.ds.name).with_suffix('.bdtopo.json').read_bytes())
+            put('decor-source.json',json.dumps({k:v for k,v in src.items() if k not in ('batiment','zone_de_vegetation')} |
+                {'layers':['BDTOPO_V3:batiment','BDTOPO_V3:zone_de_vegetation'],
+                 'model':'Empreintes BD TOPO, toits plats, hauteur absente estimée à 6 m, arbres individuels estimés dans les zones forestières.'},ensure_ascii=False))
+            ortho_mtl += '\nnewmtl facade\nKd 0.6 0.52 0.44\nnewmtl foliage\nKd 0.15 0.32 0.13\n'
+
         if g['settings'].get('ortho'):
             put('texture/ortho.png',sampler.ortho_path.read_bytes())
-            ortho_mtl = '\nnewmtl ortho\nKd 1 1 1\nmap_Kd texture/ortho.png\n'
+            ortho_mtl += '\nnewmtl ortho\nKd 1 1 1\nmap_Kd texture/ortho.png\n'
         if sampler and getattr(sampler,'ds',None):
             put('terrain-source.json',json.dumps({'file':project['raster'],'crs':str(sampler.ds.crs),'resolution':sampler.ds.res,'tags':sampler.ds.tags()},ensure_ascii=False,indent=2))
         put('project.json',json.dumps(project,ensure_ascii=False));put('scene.json',json.dumps(g,separators=(',',':')));put('track.obj',obj(g));put('track.mtl','newmtl asphalt\nKd 0.20 0.21 0.22\nmap_Kd texture/asphalt.png\n\nnewmtl grass\nKd 0.2 0.35 0.18\nmap_Kd texture/grass.png\n'+ortho_mtl);put('texture/asphalt.png',png((58,60,62),2));put('texture/grass.png',png((68,101,46),4));put('build_blender.py',(ROOT/'build_blender.py').read_text(encoding='utf-8'));put('ac_template/data/surfaces.ini',surfaces);put('ac_template/ui/ui_track.json',json.dumps(info,ensure_ascii=False,indent=2));put('ac_template/models.ini',f'[MODEL_0]\nFILE={ident}.kn5\nPOSITION=0,0,0\nROTATION=0,0,0\n');put('quality.json',json.dumps({'stats':g['stats'],'warnings':g['warnings']},ensure_ascii=False,indent=2));put('ATTRIBUTIONS.txt',str(data.get('source','Import utilisateur'))+'\n© OpenStreetMap contributors (where applicable): https://www.openstreetmap.org/copyright\nIGN (where applicable): https://geoservices.ign.fr/\nFond de terrain orthophoto si présent : IGN BD ORTHO, Licence Ouverte 2.0 ; date et source dans texture/ortho.png. Matériaux procéduraux RouteForge. Conserver les licences des rasters importés.\n');put('README.txt',f'Projet {ident}\nPas de KN5 inclus.\nOuvrir Blender > Scripting > build_blender.py > Run Script, ou blender -b --python build_blender.py.\nPuis ouvrir track.fbx dans ksEditor, vérifier matériaux, orientation des marqueurs et collisions, exporter {ident}.kn5 dans ac_template, puis copier ac_template dans content/tracks/{ident}. Ne pas écraser une piste existante.\nMode point à point expérimental ; aucun AI spline, timing non testé. Voir quality.json.\n')

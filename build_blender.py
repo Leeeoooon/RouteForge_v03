@@ -11,7 +11,12 @@ scene=json.loads((root/'scene.json').read_text(encoding='utf-8'))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 materials={}
 for name in sorted({spec['material'] for spec in scene['meshes']}):
-    m=bpy.data.materials.new(name);m.use_nodes=True;nt=m.node_tree;bs=nt.nodes.get('Principled BSDF');tex=nt.nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(str(root/'texture'/f'{name}.png'),check_existing=True);nt.links.new(tex.outputs['Color'],bs.inputs['Base Color']);bs.inputs['Roughness'].default_value=.92;materials[name]=m
+    m=bpy.data.materials.new(name);m.use_nodes=True;nt=m.node_tree;bs=nt.nodes.get('Principled BSDF')
+    if name in ('facade','foliage'):
+        bs.inputs['Base Color'].default_value=(.6,.52,.44,1) if name=='facade' else (.15,.32,.13,1)
+        materials[name]=m
+        continue
+    tex=nt.nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(str(root/'texture'/f'{name}.png'),check_existing=True);nt.links.new(tex.outputs['Color'],bs.inputs['Base Color']);bs.inputs['Roughness'].default_value=.92;materials[name]=m
 for spec in scene['meshes']:
     mesh=bpy.data.meshes.new(spec['name']);mesh.from_pydata(spec['vertices'],[],spec['faces']);mesh.update();ob=bpy.data.objects.new(spec['name'],mesh);bpy.context.collection.objects.link(ob);ob.data.materials.append(materials[spec['material']]);uv=mesh.uv_layers.new(name='UVMap')
     for poly in mesh.polygons:

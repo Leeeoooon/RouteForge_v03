@@ -4,7 +4,7 @@ from pathlib import Path
 import engine,inputs
 
 def main():
-    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);p.add_argument('--terrain-ign',action='store_true',help='Extraire le MNT du tracé');p.add_argument('--ortho',action='store_true',help='Acquérir la BD ORTHO avec le terrain IGN');args=p.parse_args();text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
+    p=argparse.ArgumentParser(description='RouteForge offline project builder');p.add_argument('input',type=Path);p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--step',type=float,default=10);p.add_argument('--raster',type=Path);p.add_argument('--width',type=float);p.add_argument('--terrain-ign',action='store_true',help='Extraire le MNT du tracé');p.add_argument('--ortho',action='store_true',help='Acquérir la BD ORTHO avec le terrain IGN');p.add_argument('--decor',action='store_true',help='Ajouter bâtiments et zones forestières IGN');args=p.parse_args();text=args.input.read_text(encoding='utf-8-sig');opts={};name=args.input.stem;project_raster=None
     if args.input.suffix.lower()=='.gpx':data=inputs.route_from_coords(inputs.parse(text,'gpx'),args.step)
     else:
         o=json.loads(text)
@@ -15,12 +15,17 @@ def main():
     raster=args.raster
     if args.ortho:
         opts['ortho']=True
-    if args.terrain_ign or args.ortho:
+    if args.decor:
+        opts['scenery']=True
+    if args.terrain_ign or args.ortho or args.decor:
         opts['terrain_grid']=True
         if raster:
             p.error('Choisir --terrain-ign ou --raster.')
         import ign
         raster=ign.acquire(data,opts,engine.ROOT/'rasters')
+        if opts.get('scenery'):
+            import scenery
+            scenery.acquire(raster)
         if opts.get('ortho'):
             ign.acquire_ortho(raster)
     if raster is None and project_raster:
