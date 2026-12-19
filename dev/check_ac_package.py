@@ -44,7 +44,7 @@ def check(path,codec,stage=False):
         data=codec.read(local)
     if data['end']!=data['size']:
         raise ValueError('Longueur KN5 incohérente.')
-    textures=dict(data['textures'])
+    textures={name:raw for name,active,raw in data['textures'] if active}
     for material in data['materials']:
         if material.shader!='ksPerPixel':
             raise ValueError('Shader non pris en charge par ce contrôle.')
