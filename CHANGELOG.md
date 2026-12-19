@@ -1,5 +1,9 @@
 # Carroz — LiDAR natif et export expérimental KN5
 
+## Intégration Carroz du 19 décembre 2026
+
+Glissières XYZ avec poteaux et collisions, recalage ICP local contrôlé, LOD de végétation et compression DDS optionnelle. Corrections des surfaces et du contrôle du nom de circuit après un lancement réel en Practice.
+
 PR #10 intégrée, extraction COPC et CRAIG, facettes visuelles sur points sol, correction de raccords, marquages estimés. FBX et KN5 relus sur la variante avec décor. Voir PROJECT_STATE.md.
 
 # Intégration du 19 décembre 2026
