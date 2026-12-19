@@ -12,7 +12,15 @@ def fetch(url):
         try:return json.loads(target.read_text())
         except (ValueError,OSError):pass
     req=urllib.request.Request(url,headers={'User-Agent':'RouteForge prototype/0.3 (interactive route preview)'})
-    with urllib.request.urlopen(req,timeout=35) as r: data=json.load(r)
+    def request_json():
+        with urllib.request.urlopen(req,timeout=35) as r:
+            return json.load(r)
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme == 'https' and parsed.hostname == 'data.geopf.fr' and parsed.path.startswith('/altimetrie/'):
+        from ign_network import ALTIMETRY_GATE
+        data = ALTIMETRY_GATE.run(request_json)
+    else:
+        data = request_json()
     temp=None
     try:
         with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=cache,delete=False) as f:
