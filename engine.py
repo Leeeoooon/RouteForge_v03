@@ -1,5 +1,6 @@
 """RouteForge 0.3: deterministic geometry, validation and portable exports."""
 import math, json, re, io, zipfile, struct, zlib, random, csv
+from functools import lru_cache
 from pathlib import Path
 R=6371008.8
 ROOT=Path(__file__).resolve().parent
@@ -170,8 +171,28 @@ def obj(g):
         out.extend('f '+' '.join(f'{n+i+1}/{n+i+1}' for i in f) for f in m['faces']);n+=len(m['vertices'])
     return '\n'.join(out)+'\n'
 
+@lru_cache(maxsize=4)
 def png(rgb,seed):
-    rng=random.Random(seed); size=128; raw=b''.join(b'\0'+bytes(max(0,min(255,c+rng.randint(-12,12))) for _ in range(size) for c in rgb) for _ in range(size))
+    # Periodic coarse patches and fine aggregate share luminance across RGB channels.
+    rng=random.Random(seed)
+    size=128
+    coarse=[[rng.uniform(-7,7) for _ in range(8)] for _ in range(8)]
+    grain=rng.randbytes(size*size)
+    tables=[bytes(max(0,min(255,c+v-128)) for v in range(256)) for c in rgb]
+    rows=[]
+    for y in range(size):
+        row,dy=divmod(y,16)
+        levels=[(coarse[row][k]*(16-dy)+coarse[(row+1)%8][k]*dy)/16 for k in range(8)]
+        light=bytearray(size)
+        for x in range(size):
+            col,dx=divmod(x,16)
+            patch=(levels[col]*(16-dx)+levels[(col+1)%8]*dx)/16
+            light[x]=128+round(patch+(grain[y*size+x]-128)/13)
+        pixels=bytearray(size*3)
+        for i,table in enumerate(tables):
+            pixels[i::3]=light.translate(table)
+        rows.append(b'\0'+pixels)
+    raw=b''.join(rows)
     def chunk(t,v):return struct.pack('>I',len(v))+t+v+struct.pack('>I',zlib.crc32(t+v)&0xffffffff)
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b'')
 
