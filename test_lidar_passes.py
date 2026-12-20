@@ -54,3 +54,29 @@ class PassTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.estimate()
 
+
+    def test_tiled_fusion_preserves_reference_and_excludes_unknowns(self):
+        import json
+        report=self.estimate()
+        self.assertLess(report['holdout_rmse_m'],report['holdout_before_rmse_m'])
+        self.assertGreater(report['tiles'][0]['control_station_span_m'],0)
+        source=Pass(np.vstack(([10,999,1,10],self.a)))
+        reference=Pass(self.b[::-1])
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)/'product'
+            write_pass(source,reference,report,folder,20)
+            fused=folder/'aligned/fused'
+            index=json.loads((fused/'index.json').read_text())
+            self.assertEqual(index['reference_points'],len(self.b))
+            self.assertEqual(index['aligned_source_points'],len(self.a))
+            ids=[[],[]]
+            for chunk in index['chunks']:
+                rows=np.load(fused/chunk['file'])
+                pass_id=chunk['pass_id']
+                self.assertTrue(np.all(rows['pass_id']==pass_id))
+                self.assertTrue(np.all(np.floor(rows['xyzs'][:,3]/20)==chunk['station_bin']))
+                ids[pass_id].extend(rows['input_row'])
+                if pass_id==0:
+                    np.testing.assert_array_equal(rows['xyzs'],reference.data[rows['input_row']])
+            self.assertEqual(sorted(ids[0]),list(range(len(self.b))))
+            self.assertEqual(sorted(ids[1]),list(range(1,1+len(self.a))))

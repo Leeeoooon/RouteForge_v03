@@ -76,6 +76,9 @@ def estimate(source,target,checks,width,overlap,voxel,gate,tolerance,min_fractio
             xyz=xyz[cKDTree(cs[for_test,:3]).query(xyz,distance_upper_bound=gate)[0]>=gate]
             reference=reference[cKDTree(ct[for_test,:3]).query(reference,distance_upper_bound=gate)[0]>=gate]
         tile=register(xyz,reference,cs[control,:3],ct[control,:3],voxel,gate)
+        control_station=cs[control,3]
+        tile['control_station_span_m']=float(np.ptp(control_station))
+        tile['largest_unchecked_interval_m']=float(np.diff(np.r_[lo,np.sort(control_station),hi]).max())
         tile['bounds_m']=[float(lo),float(hi)]
         if (not tile['converged'] or tile['retained_source_fraction']<min_fraction or
                 tile['holdout']['max_m']>tolerance):
@@ -97,14 +100,56 @@ def estimate(source,target,checks,width,overlap,voxel,gate,tolerance,min_fractio
     dist=np.linalg.norm(residual,axis=1)
     if dist.max()>tolerance:
         raise ValueError('Contrôle indépendant du raccord rejeté.')
-    return dict(tiles=tiles,bounds_m=[float(start),float(stop)],checks=int(valid.sum()),
+    before=np.linalg.norm(cs[valid,:3]-ct[valid,:3],axis=1)
+    return dict(holdout_before_rmse_m=float(np.sqrt(np.mean(before**2))),
+                holdout_horizontal_rmse_m=float(np.sqrt(np.mean(np.sum(residual[:,:2]**2,axis=1)))),
+                holdout_p95_m=float(np.percentile(dist,95)),mean_bias_xyz_m=residual.mean(axis=0).tolist(),
+                tiles=tiles,bounds_m=[float(start),float(stop)],checks=int(valid.sum()),
                 holdout_rmse_m=float(np.sqrt(np.mean(dist**2))),holdout_max_m=float(dist.max()),
                 vertical_rmse_m=float(np.sqrt(np.mean(residual[:,2]**2))),
                 tolerance_m=tolerance,min_fraction=min_fraction,gate_m=gate)
 
 
-def write_pass(source,target,report,folder):
+def fused_tiles(stage,source,reference,corrected,support,width):
+    """Emit measured reference and supported estimated source with original row identifiers."""
+    folder=stage/'fused'
+    folder.mkdir()
+    dtype=np.dtype([('xyzs','<f8',4),('input_row','<i8'),('pass_id','u1')])
+    manifest=dict(passes={'0':'reference measurement','1':'source transformed by estimated alignment'},
+                  station_bin_m=width,chunks=[],reference_points=0,aligned_source_points=0)
+    for pass_id,survey,coords in ((0,reference,reference.data),(1,source,corrected)):
+        first=0
+        while first<len(survey.order):
+            station=float(survey.stations[first])
+            bin_id=math.floor(station/width)
+            end=int(survey.stations.searchsorted((bin_id+1)*width))
+            if end<=first:
+                raise ValueError('Abscisse de fusion hors précision numérique.')
+            for offset in range(first,end,100_000):
+                ids=survey.order[offset:min(offset+100_000,end)]
+                if pass_id:
+                    ids=ids[support[ids]]
+                if not len(ids):
+                    continue
+                rows=np.empty(len(ids),dtype=dtype)
+                rows['xyzs']=coords[ids]
+                if not np.isfinite(rows['xyzs']).all():
+                    raise ValueError('Mesure de fusion non finie.')
+                rows['pass_id']=pass_id
+                rows['input_row']=ids
+                filename=f'{len(manifest["chunks"]):06d}.npy'
+                np.save(folder/filename,rows,allow_pickle=False)
+                manifest['chunks'].append(dict(file=filename,station_bin=bin_id,count=len(ids),pass_id=pass_id))
+                key='aligned_source_points' if pass_id else 'reference_points'
+                manifest[key]+=len(ids)
+            first=end
+    (folder/'index.json').write_text(json.dumps(manifest),encoding='utf8')
+
+
+def write_pass(source,target,report,folder,fusion_width=None):
     """Emit the corrected source with a per-point mask of actual reference support."""
+    if fusion_width is not None and not (math.isfinite(fusion_width) and fusion_width>0):
+        raise ValueError('Largeur de fusion invalide.')
     folder=Path(folder)
     folder.mkdir()
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
@@ -133,6 +178,8 @@ def write_pass(source,target,report,folder):
                     use=np.isfinite(distances)
                     dst[ids[use],:3]=corrected[use]
                     supported[ids[use]]=True
+            if fusion_width is not None:
+                fused_tiles(stage,source,target,dst,supported,fusion_width)
             stats=dict(report,points=len(dst),supported_points=int(supported.sum()))
             (stage/'quality.json').write_text(json.dumps(stats,allow_nan=False),encoding='utf8')
         finally:
@@ -150,9 +197,11 @@ if __name__=='__main__':
     p.add_argument('--gate',type=float,default=.8)
     p.add_argument('--tolerance',type=float,required=True,help='Independent maximum error and seam tolerance (m)')
     p.add_argument('--min-fraction',type=float,default=.45)
+    p.add_argument('--fusion-width',type=float,help='Écrire aussi les passages assemblés en intervalles de cette longueur (m)')
     a=p.parse_args()
     source=Pass(a.source)
     reference=Pass(a.reference)
     result=estimate(source,reference,json.loads(a.checks.read_bytes()),a.width,a.overlap,
                     a.voxel,a.gate,a.tolerance,a.min_fraction)
-    write_pass(source,reference,result,a.out_dir)
+    result['input_files']={key:getattr(a,key).name for key in ('source','reference','checks')}
+    write_pass(source,reference,result,a.out_dir,a.fusion_width)
