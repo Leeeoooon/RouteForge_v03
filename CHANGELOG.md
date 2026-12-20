@@ -51,3 +51,5 @@ Reprise effective de l'archive RouteForge_v02.zip, et non réécriture indépend
 3. Remplacer les corridors qui se chevauchent dans les épingles par un terrain maillé global/chunks avec raccords de chaussée robustes.
 4. Orthophotos, bâtiments, végétation, marquages et glissières ; profil de chaussée et dévers mesurés.
 5. Import LiDAR mobile (LAS/LAZ, trajectoires GNSS/IMU, fusion des passages) et automatisation KN5 uniquement après validation manuelle.
+
+Contrôle de l’appui en Practice aux trois stations du surplomb, revue des retours LiDAR latéraux, assemblage des passages avec provenance, détection des portes et vérification des lignes de roues dans le KN5.
