@@ -12,6 +12,7 @@ from PIL import Image
 
 
 def road_height(triangles, point):
+    triangles=np.asarray(triangles,dtype=float)
     a=triangles[:,0]
     b,c=triangles[:,1]-a,triangles[:,2]-a
     x,z=point[0]-a[:,0],point[2]-a[:,2]
@@ -33,10 +34,15 @@ def check(path,codec,stage=False):
         ini,=[p for p in z.namelist() if p.endswith('/models.ini')]
         prefix=ini[:-len('models.ini')]
         config=configparser.ConfigParser()
+        config.optionxform=str
         config.read_string(z.read(ini).decode())
+        if not config.has_option('MODEL_0','FILE'):
+            raise ValueError('Clé AC FILE majuscule requise dans MODEL_0.')
         filename=config['MODEL_0']['FILE']
         if filename != Path(prefix).name+'.kn5':
             raise ValueError('Le dossier du circuit et le KN5 doivent porter le même nom.')
+        if not all(config.has_option('MODEL_0',k) for k in ('POSITION','ROTATION')):
+            raise ValueError('Clés AC POSITION et ROTATION majuscules requises.')
         model=z.read(prefix+filename)
         surfaces=configparser.ConfigParser()
         surfaces.read_string(z.read(prefix+'data/surfaces.ini').decode())

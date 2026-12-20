@@ -1,0 +1,41 @@
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+from dev.check_ac_package import check
+from dev.practice_contact import marker, settled
+
+
+class ContactTests(unittest.TestCase):
+    def test_ac_rejects_casefolded_model_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'archive.zip'
+            with zipfile.ZipFile(p,'w') as archive:
+                archive.writestr('abc/models.ini','[MODEL_0]\nfile=abc.kn5\n')
+            with self.assertRaisesRegex(ValueError,'FILE majuscule'):
+                check(p,None)
+
+    def test_spawn_uses_collision_height_and_curve_direction(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'profile.csv'
+            p.write_text('distance_m,x_m,y_m,z_m\n0,0,0,0\n10,0,10,1\n')
+            road=np.array([[[-1,0,0],[1,0,0],[0,1,-10]]])
+            pose=marker(p,5,road)
+            np.testing.assert_allclose(pose[3,:3],[0,1,-5])
+            np.testing.assert_allclose(pose[2,:3],[0,0,-1])
+            with self.assertRaises(ValueError):
+                marker(p,15,road)
+
+    def test_contact_needs_fresh_position_and_four_loaded_wheels(self):
+        pit=np.array([0,.5,0])
+        obs=[dict(elapsed_s=i*.2,packet=i,world_xyz=[0,.6,0],wheel_load_n=[2000]*4,speed_kmh=.03)
+             for i in range(13)]
+        self.assertTrue(settled(obs,pit)['observed'])
+        obs[-1]['wheel_load_n'][0]=0
+        self.assertFalse(settled(obs,pit)['observed'])
+        self.assertFalse(settled(obs[:2],pit)['observed'])
+        self.assertFalse(settled(obs,[50,.5,0])['observed'])
+
