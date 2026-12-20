@@ -47,6 +47,31 @@ def smoothed(p,s,r):
 def direction(a,b):
     x,y=b[0]-a[0],b[1]-a[1]; d=math.hypot(x,y); return x/d,y/d
 
+def cliff_texture_coordinates(mesh):
+    """Project each observed triangle onto its largest plane; preserve existing authored UVs."""
+    if any(u or v for u,v in mesh['uv']):
+        return mesh
+    vertices,uv,faces=[],[],[]
+    indices={}
+    for tri in mesh['faces']:
+        a,b,c=(mesh['vertices'][i] for i in tri)
+        ab=[y-x for x,y in zip(a,b)]
+        ac=[y-x for x,y in zip(a,c)]
+        planes=((0,1),(1,2),(0,2))
+        u,v=max(planes,key=lambda axes: abs(ab[axes[0]]*ac[axes[1]]-ab[axes[1]]*ac[axes[0]]))
+        mapped=[]
+        for i in tri:
+            key=(i,u,v)
+            if key not in indices:
+                indices[key]=len(vertices)
+                point=mesh['vertices'][i]
+                vertices.append(point)
+                uv.append([point[u]/2,point[v]/2])
+            mapped.append(indices[key])
+        faces.append(mapped)
+    return dict(mesh,vertices=vertices,uv=uv,faces=faces)
+
+
 def geometry(data,opts=None,sampler=None):
     p=validate(data); o=settings(opts or {}); s=stations(p); p=smoothed(p,s,o['smooth']); half=o['width']/2; shoulder=o['shoulder']; off=[-half-shoulder,-half,0,half,half+shoulder]; rows=[]; warnings=[]; sharp=0; overlap=0; banks=[]; grades=[]
     for i,v in enumerate(p):
@@ -132,7 +157,7 @@ def geometry(data,opts=None,sampler=None):
         lon,lat=data['geo'][0]
         if cliff['reference'] != [lon,lat,data['altitudes'][0],data.get('projection_lat',lat)]:
             raise ValueError('Repère des facettes incompatible.')
-        meshes.append(cliff['mesh'])
+        meshes.append(cliff_texture_coordinates(cliff['mesh']))
     def marker(name,i,lateral=0):
         a=p[max(0,i-1)];b=p[min(len(p)-1,i+1)];v=p[i];
         if math.dist(a[:2],b[:2])<.001:a,b=(v,p[i+1]) if i<len(p)-1 else (p[i-1],v)
@@ -216,7 +241,8 @@ def package(data,opts,name,sampler=None):
         if g['settings'].get('cliff_facets'):
             cliff=json.loads(Path(sampler.ds.name).with_suffix('.cliff.json').read_bytes())
             put('cliff-source.json',json.dumps({k:v for k,v in cliff.items() if k!='mesh'},ensure_ascii=False))
-            ortho_mtl += '\nnewmtl rock\nKd 0.47 0.45 0.42\n'
+            put('texture/rock.png',png((120,115,107),7))
+            ortho_mtl += '\nnewmtl rock\nKd 1 1 1\nmap_Kd texture/rock.png\n'
 
         if g['settings'].get('scenery'):
             src = json.loads(Path(sampler.ds.name).with_suffix('.bdtopo.json').read_bytes())

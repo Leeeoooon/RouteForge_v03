@@ -47,3 +47,14 @@ class CaptureTests(unittest.TestCase):
             samples=[dict(world_xyz=[0,0,0]),dict(world_xyz=[0,2,-100]),dict(world_xyz=[0,50,-40])]
             result=metrics.route_coverage(samples,profile)
             self.assertEqual((result['visited_bins'],result['total_bins'],result['outside_samples']),(2,10,1))
+
+    def test_cliff_texture_preserves_surface_and_gaps(self):
+        import numpy as np
+        mesh=dict(vertices=[[0,0,0],[0,2,0],[0,0,2],[5,4,0],[6,4,0],[5,5,0]],
+                  faces=[[0,1,2],[3,4,5]],uv=[[0,0]]*6)
+        result=engine.cliff_texture_coordinates(mesh)
+        np.testing.assert_array_equal(np.array(mesh['vertices'])[mesh['faces']],
+                                      np.array(result['vertices'])[result['faces']])
+        for tri in np.array(result['uv'])[result['faces']]:
+            self.assertGreater(abs(np.linalg.det(tri[1:]-tri[0])),0)
+        self.assertIs(engine.cliff_texture_coordinates(result),result)

@@ -16,7 +16,7 @@ for name in sorted({spec['material'] for spec in scene['meshes']}):
         bs.inputs['Base Color'].default_value=(.57,.58,.59,1)
         materials[name]=m
         continue
-    if name in ('rock','paint'):
+    if name=='paint' or (name=='rock' and not (root/'texture/rock.png').is_file()):
         bs.inputs['Base Color'].default_value= (.47,.45,.42,1) if name=='rock' else (.9,.9,.86,1)
         materials[name]=m
         continue
