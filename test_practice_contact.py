@@ -39,3 +39,15 @@ class ContactTests(unittest.TestCase):
         self.assertFalse(settled(obs[:2],pit)['observed'])
         self.assertFalse(settled(obs,[50,.5,0])['observed'])
 
+
+    def test_crc_of_ancillary_file_checked_before_codec(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'archive.zip'
+            with zipfile.ZipFile(p,'w',zipfile.ZIP_STORED) as archive:
+                archive.writestr('abc/models.ini','[MODEL_0]\nFILE=abc.kn5\nPOSITION=0,0,0\nROTATION=0,0,0')
+                archive.writestr('abc/abc.kn5',b'fixture')
+                archive.writestr('abc/data/surfaces.ini','[SURFACE_0]\nKEY=ROAD\nFRICTION=1')
+                archive.writestr('abc/ATTRIBUTIONS.txt',b'unique fixture text')
+            p.write_bytes(p.read_bytes().replace(b'unique fixture text',b'unique fixture typo'))
+            with self.assertRaises(zipfile.BadZipFile):
+                check(p,None)

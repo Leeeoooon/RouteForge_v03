@@ -4,6 +4,7 @@ import configparser
 import io
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import zipfile
 
@@ -28,9 +29,9 @@ def road_height(triangles, point):
 
 
 def check(path,codec,stage=False):
-    with zipfile.ZipFile(path) as z:
-        if z.testzip():
-            raise ValueError('ZIP endommagé.')
+    with zipfile.ZipFile(path) as z,tempfile.TemporaryDirectory() as d:
+        if len(set(z.namelist()))!=len(z.infolist()):
+            raise ValueError('Entrées ZIP ambiguës.')
         ini,=[p for p in z.namelist() if p.endswith('/models.ini')]
         prefix=ini[:-len('models.ini')]
         config=configparser.ConfigParser()
@@ -43,13 +44,21 @@ def check(path,codec,stage=False):
             raise ValueError('Le dossier du circuit et le KN5 doivent porter le même nom.')
         if not all(config.has_option('MODEL_0',k) for k in ('POSITION','ROTATION')):
             raise ValueError('Clés AC POSITION et ROTATION majuscules requises.')
-        model=z.read(prefix+filename)
+        local=Path(d)/'track.kn5'
+        with z.open(prefix+filename) as compressed,local.open('wb') as output:
+            shutil.copyfileobj(compressed,output,length=256*1024)
+        model_bytes=local.stat().st_size
         surfaces=configparser.ConfigParser()
+        surfaces.optionxform=str
         surfaces.read_string(z.read(prefix+'data/surfaces.ini').decode())
         keys={s['KEY'] for s in surfaces.values() if 'KEY' in s and s.getfloat('FRICTION')>0}
-    with tempfile.TemporaryDirectory() as d:
-        local=Path(d)/'track.kn5'
-        local.write_bytes(model)
+        checked={ini,prefix+filename,prefix+'data/surfaces.ini'}
+        for entry in z.infolist():
+            if entry.filename not in checked and not entry.is_dir():
+                # zipfile verifies the CRC on EOF, including ancillary source files.
+                with z.open(entry) as stream:
+                    while stream.read(256*1024):
+                        pass
         data=codec.read(local)
     if data['end']!=data['size']:
         raise ValueError('Longueur KN5 incohérente.')
@@ -84,7 +93,7 @@ def check(path,codec,stage=False):
         road_height(road,center)
         if np.linalg.norm(left-right)<2:
             raise ValueError('Porte de chronométrage trop étroite.')
-    return dict(model_bytes=len(model),shaders=sorted({m.shader for m in data['materials']}),
+    return dict(model_bytes=model_bytes,shaders=sorted({m.shader for m in data['materials']}),
                 textures=len(textures),surfaces=sorted(keys),spawn_above_road_m=heights,gates=gates)
 
 
