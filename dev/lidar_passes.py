@@ -1,0 +1,148 @@
+"""Align overlapping metric XYZS survey windows. S is common route chainage in metres."""
+import argparse
+import json
+import math
+import os
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from dev.lidar_icp import register
+
+
+class Pass:
+    def __init__(self, path_or_array):
+        self.data=np.load(path_or_array,mmap_mode='r') if isinstance(path_or_array,Path) else np.asarray(path_or_array)
+        if self.data.ndim!=2 or self.data.shape[1]!=4 or not len(self.data):
+            raise ValueError('Passage XYZS requis.')
+        stations=self.data[:,3]
+        if not np.isfinite(stations).all():
+            raise ValueError('Abscisse non finie.')
+        self.order=np.argsort(stations,kind='stable')
+        self.stations=stations[self.order]
+
+    def window(self,lo,hi):
+        a,b=self.stations.searchsorted(lo),self.stations.searchsorted(hi,side='right')
+        if b-a>2_000_000:
+            raise ValueError('Réduire la largeur des tuiles.')
+        return self.data[self.order[a:b],:3]
+
+
+def transform(points,tile):
+    return points@np.asarray(tile['rotation_row_vector'])+tile['translation_m']
+
+
+def correct(block,tiles):
+    xyz=block[:,:3]
+    result=xyz.copy().astype(float)
+    station=block[:,3]
+    for i,tile in enumerate(tiles):
+        lo,hi=tile['bounds_m']
+        mask=(station>=lo)&(station<=hi)
+        aligned=transform(xyz[mask],tile)
+        if i:
+            # Smoothstep blends displacements only where both fits have support.
+            prev_end=tiles[i-1]['bounds_m'][1]
+            t=np.clip((station[mask]-lo)/(prev_end-lo),0,1)
+            w=(t*t*(3-2*t))[:,None]
+            aligned=result[mask]+w*(aligned-result[mask])
+        result[mask]=aligned
+    return result
+
+
+def estimate(source,target,checks,width,overlap,voxel,gate,tolerance,min_fraction):
+    if not (all(math.isfinite(x) for x in (width,overlap,voxel,gate,tolerance,min_fraction))
+            and 0<2*overlap<width and tolerance>0 and 0<min_fraction<=1):
+        raise ValueError('Recouvrement, tolérance ou fraction invalide.')
+    cs,ct=(np.asarray(checks[k],float) for k in ('source','target'))
+    if cs.ndim!=2 or cs.shape[1]!=4 or cs.shape!=ct.shape or not np.isfinite([cs,ct]).all():
+        raise ValueError('Contrôles XYZS homologues requis.')
+    if not np.allclose(cs[:,3],ct[:,3],rtol=0,atol=.001):
+        raise ValueError('Abscisses des contrôles incompatibles.')
+    start=max(source.stations[0],target.stations[0])
+    stop=min(source.stations[-1],target.stations[-1])
+    if stop<=start:
+        raise ValueError('Aucune étendue commune.')
+    tiles=[]
+    lo=start
+    while lo<stop:
+        hi=min(lo+width,stop)
+        control=(cs[:,3]>=lo)&(cs[:,3]<=hi)
+        xyz=source.window(lo,hi)
+        reference=target.window(lo,hi)
+        # Exclude every global check neighbourhood, including adjacent tiles and hairpins.
+        from scipy.spatial import cKDTree
+        for_test=~control
+        if for_test.any():
+            xyz=xyz[cKDTree(cs[for_test,:3]).query(xyz,distance_upper_bound=gate)[0]>=gate]
+            reference=reference[cKDTree(ct[for_test,:3]).query(reference,distance_upper_bound=gate)[0]>=gate]
+        tile=register(xyz,reference,cs[control,:3],ct[control,:3],voxel,gate)
+        tile['bounds_m']=[float(lo),float(hi)]
+        if (not tile['converged'] or tile['retained_source_fraction']<min_fraction or
+                tile['holdout']['max_m']>tolerance):
+            raise ValueError(f'Tuile {lo:.1f}–{hi:.1f} rejetée : contrôles, convergence ou recouvrement.')
+        if tiles:
+            seam=source.window(lo,tiles[-1]['bounds_m'][1])
+            if len(seam)<6:
+                raise ValueError('Raccord sans support suffisant.')
+            delta=np.linalg.norm(transform(seam,tile)-transform(seam,tiles[-1]),axis=1)
+            tile['seam_max_m']=float(delta.max())
+            if tile['seam_max_m']>tolerance:
+                raise ValueError(f'Raccord rejeté à {lo:.1f} m.')
+        tiles.append(tile)
+        if hi==stop:
+            break
+        lo=hi-overlap
+    valid=(cs[:,3]>=start)&(cs[:,3]<=stop)
+    residual=correct(cs[valid],tiles)-ct[valid,:3]
+    dist=np.linalg.norm(residual,axis=1)
+    if dist.max()>tolerance:
+        raise ValueError('Contrôle indépendant du raccord rejeté.')
+    return dict(tiles=tiles,bounds_m=[float(start),float(stop)],checks=int(valid.sum()),
+                holdout_rmse_m=float(np.sqrt(np.mean(dist**2))),holdout_max_m=float(dist.max()),
+                vertical_rmse_m=float(np.sqrt(np.mean(residual[:,2]**2))),
+                tolerance_m=tolerance,min_fraction=min_fraction)
+
+
+def write_pass(source,report,path):
+    # Exclusive publication after all tiles pass. Outside common coverage preserve original points.
+    if path.exists():
+        raise FileExistsError(path)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        temp=Path(tmp)/'pass.npy'
+        dst=np.lib.format.open_memmap(temp,mode='w+',dtype='float64',shape=source.data.shape)
+        try:
+            for start in range(0,len(dst),100_000):
+                block=source.data[start:start+100_000]
+                if not np.isfinite(block).all():
+                    raise ValueError('Mesure non finie.')
+                dst[start:start+len(block),:3]=correct(block,report['tiles'])
+                dst[start:start+len(block),3]=block[:,3]
+        finally:
+            del dst
+        os.link(temp,path)
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    for name in ('source','reference','checks','out_dir'):
+        p.add_argument(name,type=Path)
+    p.add_argument('--width',type=float,default=80)
+    p.add_argument('--overlap',type=float,default=20)
+    p.add_argument('--voxel',type=float,default=.15)
+    p.add_argument('--gate',type=float,default=.8)
+    p.add_argument('--tolerance',type=float,required=True,help='Independent maximum error and seam tolerance (m)')
+    p.add_argument('--min-fraction',type=float,default=.45)
+    a=p.parse_args()
+    source=Pass(a.source)
+    result=estimate(source,Pass(a.reference),json.loads(a.checks.read_bytes()),a.width,a.overlap,
+                    a.voxel,a.gate,a.tolerance,a.min_fraction)
+    a.out_dir.mkdir()
+    with tempfile.TemporaryDirectory(dir=a.out_dir) as stage:
+        # Publish one directory so readers never see an orphaned correction.
+        folder=Path(stage)/'aligned'
+        folder.mkdir()
+        write_pass(source,result,folder/'source_corrected.npy')
+        (folder/'quality.json').write_text(json.dumps(result,allow_nan=False),encoding='utf8')
+        folder.rename(a.out_dir/'aligned')
+
