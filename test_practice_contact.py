@@ -51,3 +51,15 @@ class ContactTests(unittest.TestCase):
             p.write_bytes(p.read_bytes().replace(b'unique fixture text',b'unique fixture typo'))
             with self.assertRaises(zipfile.BadZipFile):
                 check(p,None)
+
+    def test_wheel_paths_detect_one_sided_hole(self):
+        from dev.check_ac_package import road_height
+        from dev.wheel_support import audit
+        with tempfile.TemporaryDirectory() as d:
+            profile=Path(d)/'profile.csv'
+            profile.write_text('distance_m,x_m,y_m,z_m\n0,0,0,0\n10,10,0,0\n')
+            # Only the left half of an eastbound road has a collision surface.
+            road=np.array([[[0,0,0],[10,0,0],[0,0,-2]],[[10,0,0],[10,0,-2],[0,0,-2]]],float)
+            paths=audit(road,profile,road_height)['paths']
+            self.assertEqual(paths['left']['unsupported'],0)
+            self.assertEqual(paths['right']['first_ranges_m'],[[0.,10.]])

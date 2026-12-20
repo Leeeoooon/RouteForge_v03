@@ -28,7 +28,7 @@ def road_height(triangles, point):
     return float(heights[np.argmin(abs(heights-point[1]))])
 
 
-def check(path,codec,stage=False):
+def check(path,codec,stage=False,profile=None):
     with zipfile.ZipFile(path) as z,tempfile.TemporaryDirectory() as d:
         if len(set(z.namelist()))!=len(z.infolist()):
             raise ValueError('Entrées ZIP ambiguës.')
@@ -93,8 +93,15 @@ def check(path,codec,stage=False):
         road_height(road,center)
         if np.linalg.norm(left-right)<2:
             raise ValueError('Porte de chronométrage trop étroite.')
-    return dict(model_bytes=model_bytes,shaders=sorted({m.shader for m in data['materials']}),
+    result=dict(model_bytes=model_bytes,shaders=sorted({m.shader for m in data['materials']}),
                 textures=len(textures),surfaces=sorted(keys),spawn_above_road_m=heights,gates=gates)
+    if profile is not None:
+        if __package__:
+            from .wheel_support import audit
+        else:
+            from wheel_support import audit
+        result['wheel_support']=audit(road,profile,road_height)
+    return result
 
 
 if __name__=='__main__':
@@ -103,7 +110,8 @@ if __name__=='__main__':
     p.add_argument('zip',type=Path)
     p.add_argument('--codec',type=Path,required=True)
     p.add_argument('--stage',action='store_true')
+    p.add_argument('--profile',type=Path,help='Échantillonner le support des roues sur le profil exporté')
     a=p.parse_args()
     sys.path.insert(0,str(a.codec.resolve().parent))
     import kn5
-    print(json.dumps(check(a.zip,kn5,a.stage),ensure_ascii=False,indent=2))
+    print(json.dumps(check(a.zip,kn5,a.stage,a.profile),ensure_ascii=False,indent=2))
