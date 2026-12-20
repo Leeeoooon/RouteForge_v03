@@ -1,5 +1,9 @@
 # Carroz — LiDAR natif et export expérimental KN5
 
+## 20 décembre — captures Practice et acquisitions mobiles
+
+Mesure locale du chargement, de la mémoire, des mises à jour AC et du parcours. Correction des passages XYZS par tuiles recouvrantes avec contrôles indépendants. LOD des marquages et textures procédurales de chaussée et de falaise.
+
 ## Intégration Carroz du 19 décembre 2026
 
 Glissières XYZ avec poteaux et collisions, recalage ICP local contrôlé, LOD de végétation et compression DDS optionnelle. Corrections des surfaces et du contrôle du nom de circuit après un lancement réel en Practice.
