@@ -1,6 +1,7 @@
 """Local point-to-point ICP for already roughly aligned, metric survey passes."""
 import argparse
 import json
+import math
 from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
@@ -8,16 +9,32 @@ from dev.lidar_registration import fit, points
 
 
 def prepare(cloud, checks, voxel, radius):
-    cloud=points(cloud)
     if len(cloud)>2_000_000:
         raise ValueError('Découper le passage en tuiles de deux millions de points au maximum.')
+    cloud=points(cloud)
     # Never use holdout points or their local neighbourhood to estimate alignment.
-    dist,_=cKDTree(checks).query(cloud,distance_upper_bound=radius)
-    cloud=cloud[dist>=radius]
+    distance=cKDTree(checks).query(cloud,distance_upper_bound=radius)[0]
+    keep=distance>=radius
+    if not keep.all():
+        cloud=cloud[keep]
+    del keep,distance
     if len(cloud)<6:
         raise ValueError('Support insuffisant hors des contrôles.')
-    cells=np.floor((cloud-cloud.min(axis=0))/voxel).astype(np.int64)
-    _,inv,counts=np.unique(cells,axis=0,return_inverse=True,return_counts=True)
+    origin=cloud.min(axis=0)
+    extents=np.floor((cloud.max(axis=0)-origin)/voxel)
+    if not np.all(extents<2**63):
+        raise ValueError('Étendue de tuile incompatible avec le pas voxel.')
+    shape=[int(v)+1 for v in extents]
+    if math.prod(shape)<=np.iinfo(np.int64).max:
+        # Row-major keys preserve lexicographic voxel order without sorting XYZ triples.
+        keys=np.zeros(len(cloud),dtype=np.int64)
+        for k,size in enumerate(shape):
+            keys*=size
+            keys+=np.floor((cloud[:,k]-origin[k])/voxel).astype(np.int64)
+        _,inv,counts=np.unique(keys,return_inverse=True,return_counts=True)
+    else:
+        cells=np.floor((cloud-origin)/voxel).astype(np.int64)
+        _,inv,counts=np.unique(cells,axis=0,return_inverse=True,return_counts=True)
     return np.column_stack([np.bincount(inv,weights=cloud[:,k])/counts for k in range(3)])
 
 

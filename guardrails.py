@@ -7,15 +7,20 @@ def surveyed_meshes(route):
     survey=route.get('guardrail_survey')
     if not survey:
         return []
+    if not isinstance(survey,dict) or not isinstance(survey.get('runs'),list):
+        raise ValueError('Liste de tronçons de glissières requise.')
+    if not route.get('geo') or not route.get('altitudes'):
+        raise ValueError('Origine géoréférencée requise pour les glissières.')
     expected=[*route['geo'][0],route['altitudes'][0],route.get('projection_lat',route['geo'][0][1])]
     if survey.get('reference')!=expected or survey.get('units')!='m':
         raise ValueError('Repère de glissières incompatible.')
     meshes=[]
     total=0
     for i,run in enumerate(survey['runs']):
-        if run.get('reviewed') is not True or not run.get('source_id') or not run.get('licence'):
+        if (not isinstance(run,dict) or run.get('reviewed') is not True or
+                not all(isinstance(run.get(key),str) and run[key].strip() for key in ('source_id','licence'))):
             raise ValueError('Source, licence et revue XYZ requises.')
-        p=np.asarray(run['points'],dtype=float)
+        p=np.asarray(run.get('points'),dtype=float)
         if p.ndim!=2 or p.shape[1]!=3 or len(p)<2 or not np.isfinite(p).all():
             raise ValueError('Tracé XYZ invalide.')
         delta=np.diff(p[:,:2],axis=0)

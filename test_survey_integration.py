@@ -58,3 +58,44 @@ class SurveyTests(unittest.TestCase):
         self.assertTrue(aligned['converged'])
         self.assertLess(aligned['holdout']['max_m'],1e-6)
         with self.assertRaises(ValueError):register(a,a+100,checks,checks+100,.02,.8)
+
+    @unittest.skipUnless(register,'Installer requirements-icp.txt')
+    def test_voxel_centroids_match_reference(self):
+        from dev.lidar_icp import prepare
+        cloud=np.array([[0,0,0],[1,1,1],[1.1,1.1,1],[2,1,1],[2,2,1],[2,2,2],[4,2,2],[4,2,2.1]])
+        # First point is an independent control excluded from the voxel grid.
+        for scale in (1,1_000_000):
+            xyz=cloud.copy()
+            xyz[-1]*=scale
+            use=xyz[1:]
+            cells=np.floor((use-use.min(axis=0))/.25)
+            expected=[use[np.all(cells==key,axis=1)].mean(axis=0) for key in np.unique(cells,axis=0)]
+            np.testing.assert_allclose(prepare(xyz,xyz[:1],.25,.5),expected)
+
+    @unittest.skipUnless(register,'Installer requirements-icp.txt')
+    def test_excessive_tile_rejected_before_conversion(self):
+        from dev.lidar_icp import prepare
+        large=np.broadcast_to(np.float32(0),(2_000_001,3))
+        with self.assertRaisesRegex(ValueError,'tuiles'):
+            prepare(large,np.zeros((3,3)),.25,1)
+
+    def test_survey_export_and_missing_origin(self):
+        import io
+        import json
+        import zipfile
+        from engine import package
+        from test_engine import D
+        survey=dict(reference=[6,46,100,46],units='m',runs=[
+            dict(reviewed=True,source_id='fixture',licence='synthetic',points=[[0,5,0],[6,5,.6]])])
+        route=dict(D,guardrail_survey=survey)
+        with self.assertRaisesRegex(ValueError,'Origine'):
+            package(route,{},'fixture')
+        route['geo']=[[6+i*.0001,46] for i in range(len(route['points']))]
+        with zipfile.ZipFile(io.BytesIO(package(route,{},'fixture'))) as archive:
+            read=lambda path: archive.read('fixture/'+path)
+            scene=json.loads(read('scene.json'))
+            wall,=[m for m in scene['meshes'] if m['name'].startswith('1WALL')]
+            self.assertEqual(wall['material'],'guardrail')
+            self.assertIn(b'newmtl guardrail',read('track.mtl'))
+            self.assertIn(b'KEY=WALL',read('ac_template/data/surfaces.ini'))
+            self.assertEqual(json.loads(read('guardrail-source.json'))['survey'],survey)
