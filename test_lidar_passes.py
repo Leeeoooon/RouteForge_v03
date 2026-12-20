@@ -30,16 +30,19 @@ class PassTests(unittest.TestCase):
         self.assertEqual(len(report['tiles']),3)
         self.assertLess(report['holdout_max_m'],.035)
         with tempfile.TemporaryDirectory() as d:
-            p=Path(d)/'aligned.npy'
+            p=Path(d)/'pass'
             # Points outside overlap retain coordinates and station.
-            source=Pass(np.vstack(([250,99,10,250],self.a[::-1])))
-            write_pass(source,report,p)
-            out=np.load(p)
+            source=Pass(np.vstack(([250,99,10,250],[10,999,1,10],self.a[::-1])))
+            write_pass(source,Pass(self.b),report,p)
+            out=np.load(p/'aligned/source_corrected.npy')
+            support=np.load(p/'aligned/reference_support.npy')
+            self.assertFalse(support[:2].any())
+            self.assertTrue(support[2:].all())
             np.testing.assert_array_equal(out[:,3],source.data[:,3])
-            np.testing.assert_array_equal(out[0],source.data[0])
-            self.assertLess(np.linalg.norm(out[1:,:3]-self.b[::-1,:3],axis=1).max(),.035)
+            np.testing.assert_array_equal(out[:2],source.data[:2])
+            self.assertLess(np.linalg.norm(out[2:,:3]-self.b[::-1,:3],axis=1).max(),.035)
             with self.assertRaises(FileExistsError):
-                write_pass(source,report,p)
+                write_pass(source,Pass(self.b),report,p)
 
     def test_bad_holdout_refuses_correction(self):
         self.checks['target'][5,2]+=1

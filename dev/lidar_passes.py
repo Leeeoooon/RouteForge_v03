@@ -2,11 +2,11 @@
 import argparse
 import json
 import math
-import os
 import tempfile
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial import cKDTree
 from dev.lidar_icp import register
 
 
@@ -71,7 +71,6 @@ def estimate(source,target,checks,width,overlap,voxel,gate,tolerance,min_fractio
         xyz=source.window(lo,hi)
         reference=target.window(lo,hi)
         # Exclude every global check neighbourhood, including adjacent tiles and hairpins.
-        from scipy.spatial import cKDTree
         for_test=~control
         if for_test.any():
             xyz=xyz[cKDTree(cs[for_test,:3]).query(xyz,distance_upper_bound=gate)[0]>=gate]
@@ -101,26 +100,44 @@ def estimate(source,target,checks,width,overlap,voxel,gate,tolerance,min_fractio
     return dict(tiles=tiles,bounds_m=[float(start),float(stop)],checks=int(valid.sum()),
                 holdout_rmse_m=float(np.sqrt(np.mean(dist**2))),holdout_max_m=float(dist.max()),
                 vertical_rmse_m=float(np.sqrt(np.mean(residual[:,2]**2))),
-                tolerance_m=tolerance,min_fraction=min_fraction)
+                tolerance_m=tolerance,min_fraction=min_fraction,gate_m=gate)
 
 
-def write_pass(source,report,path):
-    # Exclusive publication after all tiles pass. Outside common coverage preserve original points.
-    if path.exists():
-        raise FileExistsError(path)
-    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
-        temp=Path(tmp)/'pass.npy'
-        dst=np.lib.format.open_memmap(temp,mode='w+',dtype='float64',shape=source.data.shape)
+def write_pass(source,target,report,folder):
+    """Emit the corrected source with a per-point mask of actual reference support."""
+    folder=Path(folder)
+    folder.mkdir()
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        stage=Path(tmp)/'aligned'
+        stage.mkdir()
+        dst=np.lib.format.open_memmap(stage/'source_corrected.npy',mode='w+',dtype='float64',shape=source.data.shape)
+        supported=None
         try:
+            supported=np.lib.format.open_memmap(stage/'reference_support.npy',mode='w+',dtype=bool,shape=(len(dst),))
             for start in range(0,len(dst),100_000):
                 block=source.data[start:start+100_000]
                 if not np.isfinite(block).all():
                     raise ValueError('Mesure non finie.')
-                dst[start:start+len(block),:3]=correct(block,report['tiles'])
-                dst[start:start+len(block),3]=block[:,3]
+                dst[start:start+len(block)]=block
+            for i,tile in enumerate(report['tiles']):
+                lo,hi=tile['bounds_m']
+                # Each station has one writer. Include both neighbouring fits when blending.
+                end=report['tiles'][i+1]['bounds_m'][0] if i+1<len(report['tiles']) else hi
+                first=source.stations.searchsorted(lo)
+                last=source.stations.searchsorted(end,side='right' if i+1==len(report['tiles']) else 'left')
+                tree=cKDTree(target.window(lo,hi))
+                for start in range(first,last,100_000):
+                    ids=source.order[start:min(start+100_000,last)]
+                    corrected=correct(source.data[ids],report['tiles'][max(0,i-1):i+1])
+                    distances=tree.query(corrected,distance_upper_bound=report['gate_m'])[0]
+                    use=np.isfinite(distances)
+                    dst[ids[use],:3]=corrected[use]
+                    supported[ids[use]]=True
+            stats=dict(report,points=len(dst),supported_points=int(supported.sum()))
+            (stage/'quality.json').write_text(json.dumps(stats,allow_nan=False),encoding='utf8')
         finally:
-            del dst
-        os.link(temp,path)
+            del dst,supported
+        stage.rename(folder/'aligned')
 
 
 if __name__=='__main__':
@@ -135,14 +152,7 @@ if __name__=='__main__':
     p.add_argument('--min-fraction',type=float,default=.45)
     a=p.parse_args()
     source=Pass(a.source)
-    result=estimate(source,Pass(a.reference),json.loads(a.checks.read_bytes()),a.width,a.overlap,
+    reference=Pass(a.reference)
+    result=estimate(source,reference,json.loads(a.checks.read_bytes()),a.width,a.overlap,
                     a.voxel,a.gate,a.tolerance,a.min_fraction)
-    a.out_dir.mkdir()
-    with tempfile.TemporaryDirectory(dir=a.out_dir) as stage:
-        # Publish one directory so readers never see an orphaned correction.
-        folder=Path(stage)/'aligned'
-        folder.mkdir()
-        write_pass(source,result,folder/'source_corrected.npy')
-        (folder/'quality.json').write_text(json.dumps(result,allow_nan=False),encoding='utf8')
-        folder.rename(a.out_dir/'aligned')
-
+    write_pass(source,reference,result,a.out_dir)

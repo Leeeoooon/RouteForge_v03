@@ -21,10 +21,10 @@ class CaptureTests(unittest.TestCase):
     def test_sample_only_expected_live_track(self):
         static=bytearray(200)
         static[134:140]='abc'.encode('utf-16le')
-        graphics=bytearray(180)
+        graphics=bytearray(264)
         struct.pack_into('<iii',graphics,0,9,2,0)
         struct.pack_into('<f',graphics,156,3.5)
-        pages=dict(static=static,graphics=graphics,physics=bytes(88))
+        pages=dict(static=static,graphics=graphics,physics=bytes(248))
         with patch.object(metrics,'snapshot',side_effect=lambda name,size: pages[name]):
             self.assertIsNone(metrics.sample('other'))
             self.assertEqual(metrics.sample('abc')['distance_m'],3.5)
@@ -37,5 +37,13 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(original,engine.png((58,60,62),2))
         with Image.open(io.BytesIO(original)) as img:
             self.assertEqual(img.size,(128,128))
-            self.assertTrue(all(g-r==2 and b-g==2 for r,g,b in img.getdata()))
+            self.assertTrue(all(g-r==2 and b-g==2 for r,g,b in zip(*[iter(img.tobytes())]*3)))
 
+
+    def test_coverage_cannot_infer_traversal_from_endpoints(self):
+        with tempfile.TemporaryDirectory() as d:
+            profile=Path(d)/'profile.csv'
+            profile.write_text('distance_m,x_m,y_m,z_m\n0,0,0,0\n100,0,100,2\n')
+            samples=[dict(world_xyz=[0,0,0]),dict(world_xyz=[0,2,-100]),dict(world_xyz=[0,50,-40])]
+            result=metrics.route_coverage(samples,profile)
+            self.assertEqual((result['visited_bins'],result['total_bins'],result['outside_samples']),(2,10,1))

@@ -37,3 +37,11 @@ class IterationTests(unittest.TestCase):
         self.assertEqual(near.lod_out,far.lod_in)
         self.assertGreater(far.lod_out,far.lod_in)
         self.assertEqual((len(near.indices),len(far.indices)),(6,3))
+
+        paint=dict(trees,name='CENTRELINE_ESTIMATED',material='paint')
+        paint_node,=parts(Codec,paint,0,300,120)
+        self.assertGreater(paint_node.lod_out,120)
+        self.assertEqual(len(paint_node.indices),6)
+        protected,=parts(Codec,m,0,300,120)
+        self.assertEqual(protected.lod_out,0)
+        np.testing.assert_array_equal(original.indices,protected.indices)
