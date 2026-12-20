@@ -100,7 +100,7 @@ def route_coverage(observations,profile,radius_m=5):
                 outside_samples=rejected,first_bin_seen=0 in visited,last_bin_seen=bins-1 in visited)
 
 
-def report(folder,profile=None):
+def report(folder,profile=None,scene_path=None):
     run=json.loads((folder/'session.json').read_text('utf-8-sig'))
     memory=json.loads((folder/'memory.json').read_text('utf-8-sig'))
     if isinstance(memory,dict):
@@ -114,6 +114,12 @@ def report(folder,profile=None):
         result.update(distance_delta_m=obs[-1]['distance_m']-obs[0]['distance_m'],
                       max_speed_kmh=max(v['speed_kmh'] for v in obs),
                       last_lap_ms=obs[-1]['last_lap_ms'])
+    if scene_path:
+        if __package__:
+            from .practice_gates import audit
+        else:
+            from practice_gates import audit
+        result['stage']=audit(obs,json.loads(scene_path.read_bytes()))
     if profile:
         result['route_coverage']=route_coverage(obs,profile)
     path=folder/'app-frames.csv'
@@ -133,7 +139,12 @@ def report(folder,profile=None):
 if __name__ == '__main__':
     import sys
     if sys.argv[1:2]==['--report']:
-        print(json.dumps(report(Path(sys.argv[2]),Path(sys.argv[3]) if len(sys.argv)>3 else None),indent=2))
+        options=argparse.ArgumentParser(description='Résumer la capture et les portes du circuit.')
+        options.add_argument('capture',type=Path)
+        options.add_argument('profile',type=Path,nargs='?')
+        options.add_argument('--scene',type=Path)
+        args=options.parse_args(sys.argv[2:])
+        print(json.dumps(report(args.capture,args.profile,args.scene),indent=2))
         sys.exit(0)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('track')
